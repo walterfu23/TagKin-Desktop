@@ -12,7 +12,7 @@ echo "==> flutter analyze"
 flutter analyze
 
 echo "==> flutter test (unit/widget + D6 usage)"
-flutter test
+tagkin_flutter_test
 
 tagkin_r8_secret_scan
 

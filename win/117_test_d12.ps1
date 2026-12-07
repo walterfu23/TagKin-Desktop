@@ -11,13 +11,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D12 undo)'
-flutter test test/undo/undo_controller_test.dart test/undo/undo_depth_badge_test.dart test/undo/folders_undo_test.dart test/review_controller_test.dart test/knowledge_corrections_ui_test.dart
+Invoke-TagKinFlutterTest test/undo/undo_controller_test.dart test/undo/undo_depth_badge_test.dart test/undo/folders_undo_test.dart test/review_controller_test.dart test/knowledge_corrections_ui_test.dart
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (knowledge corrections + screen undo on Windows)'
-flutter test integration_test/knowledge_corrections_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/knowledge_corrections_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D12 regression complete'

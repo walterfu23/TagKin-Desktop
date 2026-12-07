@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tagkin_desktop/api/me_repository.dart';
 import 'package:tagkin_desktop/app_shell.dart';
+import 'package:tagkin_desktop/auth/account_deleted.dart';
 import 'package:tagkin_desktop/branding.g.dart';
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/credits/credits_navigation.dart';
@@ -13,6 +14,8 @@ import 'package:tagkin_desktop/usage/credits_remaining.dart';
 import 'package:tagkin_desktop/usage/usage_controller.dart';
 import 'package:tagkin_desktop/persons/collections_controller.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
+import 'package:tagkin_desktop/prefs/delete_account_controller.dart';
+import 'package:tagkin_desktop/prefs/delete_account_dialog.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/theme/app_theme.dart';
 import 'package:tagkin_desktop/theme/theme_dropdown.dart';
@@ -419,6 +422,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         SnackBar(content: Text('Could not check for updates: $e')),
       );
     }
+  }
+
+  Future<void> _deleteAccount() async {
+    final client = ref.read(apiClientProvider);
+    final leave = ref.read(accountDeletedProvider);
+    final store = ref.read(collectionsStoreProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final Account account;
+    try {
+      account = await MeRepository(client).getMe();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not load your account: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final deleted = await showDeleteAccountDialog(
+      context,
+      email: account.email,
+      controller: DeleteAccountController(
+        repository: MeRepository(client),
+        clearLocal: store.clear,
+      ),
+    );
+    if (!deleted || !mounted) return;
+    // Close Settings first: leaving the signed-in desk replaces the tree it
+    // was opened from.
+    Navigator.of(context).pop();
+    await leave?.call();
   }
 
   Future<void> _onPopAttempt() async {
@@ -1256,6 +1289,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           value: _allowAddAccount,
                           onChanged: (v) =>
                               _mutateDraft(() => _allowAddAccount = v),
+                        ),
+                        ListTile(
+                          key: const Key('settings-delete-account'),
+                          title: Text(
+                            'Delete account',
+                            style: TextStyle(
+                              color: _previewTheme.colorScheme.error,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Permanently delete your TagKin account and '
+                            'everything TagKin holds for it. Your original '
+                            'photos and videos are not touched.',
+                          ),
+                          onTap: _deleteAccount,
                         ),
                       ],
                     ),

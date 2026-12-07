@@ -11,13 +11,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D10 corrections/comments)'
-flutter test
+Invoke-TagKinFlutterTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (knowledge corrections UI on Windows)'
-flutter test integration_test/knowledge_corrections_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/knowledge_corrections_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D10 regression complete'

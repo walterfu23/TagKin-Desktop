@@ -47,13 +47,14 @@ might want to consider path hiearchy.
 109. [done in code, desktop only - needs a manual look] (was 30) browse / filter / search by person, activity, place, date, key period, comment text, source, state (Specs §6.3 / §8 Discovery / §11.3 / §12 Knowledge) — Who / What / Where header filters, Captured From / To range, Clear filters, text box (incl. comment and source), Status; ANDed; no separate Source checklist; Export Views drops hidden items
 109. [done in code - covered by the Folders text box] (was 31) comment search (CRUD exists) (Specs §5 / §8 / §12 Comments)
 
-110. [not yet implemented] (was 37) usage spent / reserved / limit meters (Specs §7 Cost / §8 Cost)
-110. [not yet implemented] (was 36) `paused_for_budget` job state — soft budget warn → pause (enum exists; jobs never pause) (Specs §5 / §7 Cost / §8 Cost / §12 Cost)
+110. [skipped by decision - the remaining-credits display and banners already cover it; no separate spent / reserved / limit meter] (was 37) usage spent / reserved / limit meters (Specs §7 Cost / §8 Cost)
+110. [skipped by decision - no soft-budget pause; when credits run out the analyze fails with BudgetExceeded and the user retries after topping up] (was 36) `paused_for_budget` job state — soft budget warn → pause (enum exists; jobs never pause) (Specs §5 / §7 Cost / §8 Cost / §12 Cost)
 
-111. (was 51) add cost to the sms usage
+111. [skipped by decision - the cost of building and maintaining per-text tracking is likely larger than the texts themselves; SMS is an optional second factor and Firebase bills it directly] (was 51) add cost to the sms usage
 
-112. [not yet implemented] (was 34) account deletion (item/person/comment/correction delete exist) (Specs §5 / §8 / §12 Lifecycle)
-112. [not yet implemented] (was 35) explicit retention controls (Specs §5 / §8 Lifecycle)
+112. [done] (was 34) account deletion: Settings > Account > Delete account (type the account email, or DELETE when there is none), POST /me/delete, immediate and permanent. Library, faces, credits, sign-in user, model-host images and the Stripe customer are removed; a paid or refunded purchase stays with no account link (Specs §5 / §8 / §12 Lifecycle)
+112b. [done in code - needs a manual look in admin 12_Cadence] (was 35) audit/history retention, database only (Specs §5 / §8 Lifecycle). Daily cadence job `jobRetention` prunes finished `Job` rows older than `jobRetentionDays` (default 180, in CreditSettings and admin_snapshot) and keeps a per-account count so the admin account report still works; `Tombstone` and `AuditEvent` (read by the admin tool) are kept; `KnowledgeRevision` / `Correction` stay until the account is deleted. Run it now with `03_cadence_job run --job jobRetention`.
+112b. [skipped by decision - items do not expire; an idle account costs a few cents a month, and silently deleting a family library is worse] (was 35) item retention and inactive-account expiry
 
 113. [not yet implemented] (was 40) OpenAI GPT-4o mini, Mistral Small, Claude / GPT-4o-class escalate (Gemini + stub only) (Specs §7 Candidate models)
 113. [not yet implemented] (was 41) combination-of-models routing — cheapest fit per task (beyond Gemini + stub) (Specs §7 Cost)

@@ -12,13 +12,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D4 prepass)'
-flutter test
+Invoke-TagKinFlutterTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (prepass on Windows)'
-flutter test integration_test/prepass_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/prepass_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D4 regression complete'

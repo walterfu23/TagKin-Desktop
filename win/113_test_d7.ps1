@@ -10,13 +10,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D7 jobs)'
-flutter test
+Invoke-TagKinFlutterTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (jobs lifecycle on Windows)'
-flutter test integration_test/jobs_lifecycle_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/jobs_lifecycle_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D7 regression complete'

@@ -12,13 +12,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D3 ingest)'
-flutter test
+Invoke-TagKinFlutterTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (folder ingest on Windows)'
-flutter test integration_test/folder_ingest_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/folder_ingest_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D3 regression complete'

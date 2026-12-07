@@ -13,7 +13,7 @@ echo "==> flutter analyze"
 flutter analyze
 
 echo "==> flutter test (unit/widget + D11 client version / update UI)"
-flutter test test/api_client_test.dart test/client_version_ui_test.dart
+tagkin_flutter_test test/api_client_test.dart test/client_version_ui_test.dart
 
 tagkin_r8_secret_scan
 

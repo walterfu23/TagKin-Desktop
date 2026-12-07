@@ -45,6 +45,17 @@ class CollectionsStore {
       const JsonEncoder.withIndent('  ').convert(catalog.toJson()),
     );
   }
+
+  /// Forgets this account's catalog on this computer (account deleted). Only
+  /// the catalog file goes; the user's own media files are never touched.
+  Future<void> clear() async {
+    try {
+      final file = await _file();
+      if (file.existsSync()) await file.delete();
+    } catch (_) {
+      // A leftover catalog is harmless once the account is gone.
+    }
+  }
 }
 
 /// In-memory [CollectionsStore] for widget tests (avoids fake-async IO hangs).
@@ -63,5 +74,10 @@ class MemoryCollectionsStore extends CollectionsStore {
   @override
   Future<void> save(CollectionsFile catalog) async {
     _slots[_slot] = catalog;
+  }
+
+  @override
+  Future<void> clear() async {
+    _slots.remove(_slot);
   }
 }

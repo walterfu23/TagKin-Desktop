@@ -11,7 +11,7 @@ echo "==> flutter analyze"
 flutter analyze
 
 echo "==> flutter test (unit/widget + D1 auth/API/trust-boundary)"
-flutter test
+tagkin_flutter_test
 
 tagkin_r8_secret_scan
 

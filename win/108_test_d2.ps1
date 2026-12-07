@@ -12,13 +12,13 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D2 library)'
-flutter test
+Invoke-TagKinFlutterTest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
 
 Write-Host '==> integration smoke (library list/detail on Windows)'
-flutter test integration_test/items_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/items_test.dart -d windows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> D2 regression complete'

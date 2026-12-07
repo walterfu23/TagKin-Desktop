@@ -983,6 +983,50 @@ class DeclineAutoAssignAppearancesResponse {
   }
 }
 
+class DeleteMyAccount {
+  const DeleteMyAccount({
+    required this.confirmEmail,
+    required this.requestId,
+  });
+
+  final String confirmEmail;
+  final String requestId;
+
+  factory DeleteMyAccount.fromJson(Map<String, dynamic> json) => DeleteMyAccount(
+        confirmEmail: json['confirmEmail'] as String,
+        requestId: json['requestId'] as String,
+      );
+
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{};
+    json['confirmEmail'] = confirmEmail;
+    json['requestId'] = requestId;
+    return json;
+  }
+}
+
+class DeleteMyAccountResult {
+  const DeleteMyAccountResult({
+    required this.deleted,
+    required this.remoteFailed,
+  });
+
+  final bool deleted;
+  final int remoteFailed;
+
+  factory DeleteMyAccountResult.fromJson(Map<String, dynamic> json) => DeleteMyAccountResult(
+        deleted: json['deleted'] as bool,
+        remoteFailed: (json['remoteFailed'] as num).toInt(),
+      );
+
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{};
+    json['deleted'] = deleted;
+    json['remoteFailed'] = remoteFailed;
+    return json;
+  }
+}
+
 class EditComment {
   const EditComment({
     required this.body,

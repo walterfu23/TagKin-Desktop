@@ -261,6 +261,48 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /me/delete:
+    post:
+      tags: [system]
+      operationId: deleteMyAccount
+      summary: Delete the caller's own account now (owner derived from token, R10)
+      description: >
+        Immediate, irreversible. Removes the library, persons, faces, tags,
+        comments, corrections, jobs, credits, upload grants, and sign-in user,
+        deletes TagKin-created analysis objects on the model host, and deletes
+        the Stripe customer that holds the trial card. Never touches the user's
+        original local or cloud media (R1/R5/R7). A settled credit purchase
+        stays as a minimal de-linked financial record (amounts, dates, pack,
+        status, Stripe ids; no account, email, or library data). The Trial card
+        claim stays de-linked so deleting does not reset the free trial.
+        `confirmEmail` must match the account email (case-insensitive); an
+        account with no email confirms with the word `DELETE`. `requestId` makes
+        a retry safe. A sign-in user that cannot be removed fails the request
+        with 503 and leaves the account in place so it can be retried.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteMyAccount"
+      responses:
+        "200":
+          description: Account deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteMyAccountResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: Sign-in user or provider cleanup failed; nothing was deleted from TagKin. Retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /items:
     get:
       tags: [items]
@@ -2413,6 +2455,33 @@ components:
           format: date-time
         clientSupport:
           $ref: "#/components/schemas/ClientSupport"
+
+    DeleteMyAccount:
+      type: object
+      description: >
+        Confirmation to delete the caller's own account. The owner is never
+        in the body (R10).
+      required: [confirmEmail, requestId]
+      properties:
+        confirmEmail:
+          type: string
+          description: The account email, or `DELETE` when the account has no email.
+        requestId:
+          type: string
+          format: uuid
+          description: Client-generated idempotency key; a replay returns the recorded result.
+
+    DeleteMyAccountResult:
+      type: object
+      required: [deleted, remoteFailed]
+      properties:
+        deleted:
+          type: boolean
+          enum: [true]
+        remoteFailed:
+          type: integer
+          minimum: 0
+          description: Model-host analysis objects that could not be deleted (best effort).
 
     ItemType:
       type: string

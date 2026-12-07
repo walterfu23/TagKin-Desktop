@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:tagkin_desktop/auth/account_chooser.dart';
+import 'package:tagkin_desktop/auth/account_deleted.dart';
 import 'package:tagkin_desktop/auth/account_roster.dart';
 import 'package:tagkin_desktop/auth/auth_bootstrap.dart';
 import 'package:tagkin_desktop/auth/firebase_desk.dart';
@@ -515,6 +516,14 @@ class _ProviderAuthGateState extends ConsumerState<_ProviderAuthGate> {
     });
   }
 
+  /// The server deleted this account. Forget it on this computer, then show
+  /// the remaining accounts or sign-in.
+  Future<void> _accountDeleted(FirebaseSession session) async {
+    await _roster().removeFromComputer(session.localId);
+    await ref.read(accountDirectoryProvider).remove(session.localId);
+    await _showAccountList();
+  }
+
   Future<void> _showRemovedAccount(FirebaseSession? session) async {
     final id = session?.localId;
     if (id != null) await _roster().dropSession(id);
@@ -581,6 +590,7 @@ class _ProviderAuthGateState extends ConsumerState<_ProviderAuthGate> {
         savedAccountCount: _savedWithSession,
         onSession: _onFirebaseSession,
         onSignOut: _showAccountList,
+        onAccountDeleted: _accountDeleted,
         onSessionRevoked: () => _showRemovedAccount(session),
         signedInHome: widget.signedInHome,
       );
@@ -660,6 +670,7 @@ class _FirebaseSignedInHost extends ConsumerStatefulWidget {
     required this.savedAccountCount,
     required this.onSession,
     required this.onSignOut,
+    required this.onAccountDeleted,
     required this.onSessionRevoked,
     required this.signedInHome,
   });
@@ -670,6 +681,7 @@ class _FirebaseSignedInHost extends ConsumerStatefulWidget {
   final int savedAccountCount;
   final ValueChanged<FirebaseSession> onSession;
   final Future<void> Function() onSignOut;
+  final Future<void> Function(FirebaseSession session) onAccountDeleted;
   final Future<void> Function() onSessionRevoked;
   final Widget signedInHome;
 
@@ -756,6 +768,9 @@ class _FirebaseSignedInHostState extends ConsumerState<_FirebaseSignedInHost> {
             onSignOut: widget.onSignOut,
             onSwitchAccount: widget.onSignOut,
           ),
+        ),
+        accountDeletedProvider.overrideWithValue(
+          () => widget.onAccountDeleted(_session),
         ),
       ],
       child: AccountBootstrap(
@@ -1010,7 +1025,10 @@ class _TestSignedInHostState extends ConsumerState<_TestSignedInHost> {
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
-      overrides: [apiClientProvider.overrideWithValue(_client)],
+      overrides: [
+        apiClientProvider.overrideWithValue(_client),
+        accountDeletedProvider.overrideWithValue(widget.session.onSignOut),
+      ],
       child: AccountBootstrap(
         loadAccount: () async {
           if (widget.session.meError != null) {
@@ -1076,10 +1094,22 @@ class _ClerkSignedInHostState extends ConsumerState<_ClerkSignedInHost> {
     await widget.persistor.clearAll();
   }
 
+  /// The Clerk user is already gone server-side, so ending the session may
+  /// fail; the saved session is cleared either way.
+  Future<void> _accountDeleted() async {
+    try {
+      await widget.authState.signOut().timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    await widget.persistor.clearAll();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
-      overrides: [apiClientProvider.overrideWithValue(_client)],
+      overrides: [
+        apiClientProvider.overrideWithValue(_client),
+        accountDeletedProvider.overrideWithValue(_accountDeleted),
+      ],
       child: AccountBootstrap(
         loadAccount: () => MeRepository(_client).getMe(),
         // Do not auto-sign-out on /me 401 — that flashes back to Clerk login and

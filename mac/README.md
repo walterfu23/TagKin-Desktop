@@ -25,6 +25,8 @@ Subsystem regression entry points use **`NNN_test_dN.sh`** (`d0`, `d1`, … `d13
 
 Do **not** reuse the API `sN` ids (those are the `tagkin` repo's `TagKin/mac/`); desktop bars are `dN`.
 
+Unit and widget `flutter test` runs go through `tagkin_flutter_test` in `_env.sh`. That fails the bar when a desktop row in `TagKin/Docs/spec_requirements.json` was part of the run and did not pass. A filtered bar only checks rows under the paths it ran.
+
 ## Scripts
 
 | Script | When |

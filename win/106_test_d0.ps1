@@ -27,9 +27,9 @@ Write-Host '==> flutter analyze'
 flutter analyze
 
 Write-Host '==> flutter test (unit/widget + D0 terminology-parity)'
-flutter test
+Invoke-TagKinFlutterTest
 
 Write-Host '==> integration smoke (foundation boot on Windows)'
-flutter test integration_test/app_test.dart -d windows
+Invoke-TagKinFlutterTest integration_test/app_test.dart -d windows
 
 Write-Host '==> D0 regression complete'

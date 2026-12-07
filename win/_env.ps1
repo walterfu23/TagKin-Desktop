@@ -39,3 +39,25 @@ function Invoke-TagKinR8SecretScan {
     exit 1
   }
 }
+
+# Unit/widget flutter test plus the spec-lock check. See mac/_env.sh tagkin_flutter_test.
+function Invoke-TagKinFlutterTest {
+  param([Parameter(ValueFromRemainingArguments = $true)][string[]]$FlutterArgs)
+  $report = Join-Path $env:TEMP ("tagkin-spec-lock-" + [guid]::NewGuid().ToString() + ".jsonl")
+  $previous = $PSNativeCommandUseErrorActionPreference
+  $PSNativeCommandUseErrorActionPreference = $false
+  flutter test --file-reporter "json:$report" @FlutterArgs
+  $code = $LASTEXITCODE
+  $PSNativeCommandUseErrorActionPreference = $previous
+  $checker = Join-Path $global:TagKinDesktopRoot '..\TagKin\scripts\spec-lock-flutter.mjs'
+  if (-not (Test-Path $checker)) {
+    Write-Host "error: spec lock checker missing at $checker"
+    Remove-Item $report -ErrorAction SilentlyContinue
+    exit 1
+  }
+  node $checker --report $report -- @FlutterArgs
+  $lock = $LASTEXITCODE
+  Remove-Item $report -ErrorAction SilentlyContinue
+  if ($code -ne 0) { exit $code }
+  if ($lock -ne 0) { exit $lock }
+}

@@ -51,6 +51,30 @@ tagkin_r8_secret_scan() {
 # macOS integration run. Flutter prints "Failed to foreground app; open returned 1"
 # (app launched in the background) and a Swift Package Manager plugin notice; neither
 # is a test result, so say so up front instead of hiding them.
+# Unit/widget flutter test plus the spec-lock check. A desktop row in
+# TagKin/Docs/spec_requirements.json must have passed when its test file was
+# part of this run. Skipped tests do not count. Integration tests stay on
+# tagkin_macos_integration_test.
+tagkin_flutter_test() {
+  local report
+  report="$(mktemp)"
+  local code=0
+  flutter test --file-reporter "json:${report}" "$@" || code=$?
+  local checker="${TAGKIN_DESKTOP_ROOT}/../TagKin/scripts/spec-lock-flutter.mjs"
+  local lock=0
+  if [[ ! -f "${checker}" ]]; then
+    echo "error: spec lock checker missing at ${checker}" >&2
+    lock=1
+  else
+    node "${checker}" --report "${report}" -- "$@" || lock=$?
+  fi
+  rm -f "${report}"
+  if [[ "${code}" -ne 0 ]]; then
+    return "${code}"
+  fi
+  return "${lock}"
+}
+
 tagkin_macos_integration_test() {
   echo "note: 'Failed to foreground app; open returned 1' and the Swift Package Manager"
   echo "      plugin notice are harmless Flutter/macOS messages. Judge the run by"

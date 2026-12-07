@@ -28,7 +28,7 @@ echo "==> flutter analyze"
 flutter analyze
 
 echo "==> flutter test (unit/widget + D0 terminology-parity)"
-flutter test
+tagkin_flutter_test
 
 echo "==> integration smoke (foundation boot on macOS)"
 tagkin_macos_integration_test integration_test/app_test.dart

@@ -12,7 +12,7 @@ flutter analyze
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> flutter test (unit/widget + D11 client version / update UI)'
-flutter test test/api_client_test.dart test/client_version_ui_test.dart
+Invoke-TagKinFlutterTest test/api_client_test.dart test/client_version_ui_test.dart
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Invoke-TagKinR8SecretScan
