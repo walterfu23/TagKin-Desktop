@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagkin_desktop/library/folder_remove_queue.dart';
 
@@ -34,6 +36,30 @@ void main() {
     expect(jobs.deletedItemIds, ['a', 'b']);
     expect(removedBookmarks, ['/albums/trip']);
     expect(queue.libraryRefreshTick, 1);
+  });
+
+  test('remove folder soft-deletes items and leaves the original files', () async {
+    final dir = Directory.systemTemp.createTempSync('tagkin-remove-');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final file = File('${dir.path}/a.jpg')..writeAsBytesSync([1, 2, 3, 4]);
+    final before = file.readAsBytesSync();
+    final items = FakeItemsRepository(
+      items: [fixtureItem(id: 'a', sourceRef: file.uri.toString())],
+    );
+    final jobs = FakeJobsRepository(onDelete: items.removeItem);
+    final queue = FolderRemoveQueue(
+      jobsRepository: jobs,
+      removeBookmark: (_) async {},
+    );
+
+    await queue.enqueue(dir.path, ['a']);
+    await pumpEventQueue();
+
+    expect(jobs.deletedItemIds, ['a']);
+    expect(file.existsSync(), isTrue);
+    expect(file.readAsBytesSync(), before);
   });
 
   test('enqueue refuses a path that is already active', () async {

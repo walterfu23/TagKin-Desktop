@@ -96,6 +96,53 @@ void main() {
     expect(tl.r, lessThan(40));
   });
 
+  test('Orientations 2 through 8 are baked upright and the input bytes stay', () async {
+    // Where a storage pixel lands once EXIF orientation is applied.
+    (int x, int y) upright(int orientation, int x, int y) {
+      const w = 32;
+      const h = 32;
+      return switch (orientation) {
+        2 => (w - 1 - x, y),
+        3 => (w - 1 - x, h - 1 - y),
+        4 => (x, h - 1 - y),
+        5 => (y, x),
+        6 => (h - 1 - y, x),
+        7 => (h - 1 - y, w - 1 - x),
+        8 => (y, w - 1 - x),
+        _ => (x, y),
+      };
+    }
+
+    for (final orientation in [2, 3, 4, 5, 6, 7, 8]) {
+      final bytes = _jpeg(
+        orientation: orientation,
+        topLeft: img.ColorRgb8(255, 0, 0),
+        bottomRight: img.ColorRgb8(0, 0, 255),
+      );
+      final prepared = await prepareModelUploadBytes(
+        path: '/albums/orient-$orientation.jpg',
+        type: ItemType.photo,
+        rawBytes: bytes,
+      );
+      expect(prepared.bytes, isNot(same(bytes)), reason: '$orientation');
+      expect(
+        jpegExifOrientation(Uint8List.fromList(bytes)),
+        orientation,
+        reason: 'input bytes keep their tag',
+      );
+
+      final out = Uint8List.fromList(prepared.bytes);
+      expect(jpegExifOrientation(out), anyOf(isNull, 1), reason: '$orientation');
+      final decoded = img.decodeImage(out);
+      expect(decoded, isNotNull, reason: '$orientation');
+      // The marked block is storage (0..7, 0..7). Sample its center.
+      final (x, y) = upright(orientation, 4, 4);
+      final moved = _sample(decoded!, x, y);
+      expect(moved.r, greaterThan(180), reason: 'orientation $orientation at $x,$y');
+      expect(moved.b, lessThan(80), reason: 'orientation $orientation');
+    }
+  });
+
   test('PNG bytes are uploaded unchanged', () async {
     final image = img.Image(width: 8, height: 8);
     img.fill(image, color: img.ColorRgb8(1, 2, 3));

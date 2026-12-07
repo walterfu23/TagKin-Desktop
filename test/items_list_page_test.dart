@@ -14,6 +14,7 @@ import 'package:tagkin_desktop/ingest/folder_picker.dart';
 import 'package:tagkin_desktop/ingest/model_host_uploader.dart';
 import 'package:tagkin_desktop/ingest/upload_controller.dart';
 import 'package:tagkin_desktop/library/folder_remove_queue.dart';
+import 'package:tagkin_desktop/library/folders_undo_recorder.dart';
 import 'package:tagkin_desktop/item_lists/item_list_export_page.dart';
 import 'package:tagkin_desktop/library/item_detail_page.dart';
 import 'package:tagkin_desktop/library/item_hover_preview.dart';
@@ -2723,6 +2724,83 @@ void main() {
     expect(jobs.deletedItemIds.toSet(), {'a', 'b'});
     expect(find.byKey(const Key('source-group-$shared')), findsNothing);
     expect(find.byKey(const Key('item-row-keep')), findsOneWidget);
+  });
+
+  testWidgets('the Folders Remove folder button records no undo step', (
+    tester,
+  ) async {
+    const shared = '/albums/remove_undo';
+    final a = fixtureItem(
+      id: 'undo_a',
+      sourceRef: 'file://$shared/a.jpg',
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final b = fixtureItem(
+      id: 'undo_b',
+      sourceRef: 'file://$shared/nested/b.jpg',
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final items = FakeItemsRepository(items: [a, b]);
+    final jobs = FakeJobsRepository(onDelete: items.removeItem);
+    await _pumpLibrary(tester, items: items, jobs: jobs);
+    final undo = ProviderScope.containerOf(
+      tester.element(find.byType(ItemsListPage)),
+    ).read(foldersUndoProvider);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('source-group-remove-$shared')),
+    );
+    await tester.tap(find.byKey(const Key('source-group-remove-$shared')));
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const Key('source-group-remove-confirm-$shared')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(jobs.deletedItemIds.toSet(), {'undo_a', 'undo_b'});
+    expect(undo.stack.undoDepth, 0);
+    expect(find.byKey(const Key('undo-depth')), findsNothing);
+  });
+
+  testWidgets('Add from folder records no undo step', (tester) async {
+    final items = FakeItemsRepository(
+      items: [
+        fixtureItem(
+          id: 'owned_1',
+          sourceRef: 'file:///albums/Owned/1.jpg',
+          processingStatus: ProcessingStatus.tagged,
+        ),
+      ],
+    );
+    final jobs = FakeJobsRepository();
+    await _pumpLibrary(
+      tester,
+      items: items,
+      jobs: jobs,
+      extraOverrides: [
+        folderPickerProvider.overrideWithValue(() async => '/albums/fresh'),
+        folderIngestQueueProvider.overrideWith((ref) {
+          return FolderIngestQueue(
+            itemsRepository: items,
+            jobsRepository: jobs,
+            isUsageBlocked: () => false,
+            enumerateFolder: (_) async => const [],
+            contentHasher: (path) async => 'hash-$path',
+            perceptualHasher: (path) async => null,
+            physicalMemoryBytes: () async => 16 * 1024 * 1024 * 1024,
+          );
+        }),
+      ],
+    );
+    final undo = ProviderScope.containerOf(
+      tester.element(find.byType(ItemsListPage)),
+    ).read(foldersUndoProvider);
+
+    await tester.tap(find.byKey(const Key('add-from-folder')));
+    await tester.pumpAndSettle();
+
+    expect(undo.stack.undoDepth, 0);
+    expect(find.byKey(const Key('undo-depth')), findsNothing);
   });
 
   testWidgets('hide folder drops the subtree without flipping item flags', (

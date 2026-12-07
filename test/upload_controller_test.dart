@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/ingest/model_host_uploader.dart';
 import 'package:tagkin_desktop/ingest/upload_controller.dart';
@@ -82,6 +83,47 @@ void main() {
         repo.analysisRefRecorded.single.input.toJson().containsKey('bytes'),
         isFalse,
       );
+    });
+
+    test('uploading a rotated JPEG leaves the original file unchanged', () async {
+      final dir = Directory.systemTemp.createTempSync('tagkin-orient-');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      final image = img.Image(width: 16, height: 16);
+      img.fill(image, color: img.ColorRgb8(12, 34, 56));
+      image.exif.imageIfd.orientation = 3;
+      final file = File('${dir.path}/rot.jpg');
+      file.writeAsBytesSync(img.encodeJpg(image, quality: 90));
+      final before = file.readAsBytesSync();
+      final modified = file.lastModifiedSync();
+
+      final item = fixtureItem(id: 'photo_rot', type: ItemType.photo);
+      final repo = FakeItemsRepository(items: [item]);
+      final controller = UploadController(
+        itemsRepository: repo,
+        putBytes: ({
+          required uploadUrl,
+          required bytes,
+          required mimeType,
+          httpClient,
+        }) async {
+          expect(bytes, isNot(before));
+          return const ModelHostUploadResult(
+            analysisRef: 'files/rot',
+            rawBody: '{}',
+          );
+        },
+      );
+
+      await controller.run(
+        [_prePassOutcome(item: item, path: file.path)],
+        const {},
+      );
+
+      expect(controller.outcomes.single.succeeded, isTrue);
+      expect(file.readAsBytesSync(), before);
+      expect(file.lastModifiedSync(), modified);
     });
 
     test('video uploads one D4 JPEG per key period, not the source clip',
