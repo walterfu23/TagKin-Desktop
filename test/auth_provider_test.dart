@@ -5,15 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:tagkin_desktop/api/api_client.dart';
 import 'package:tagkin_desktop/app_shell.dart';
 import 'package:tagkin_desktop/auth/account_roster.dart';
 import 'package:tagkin_desktop/auth/auth_bootstrap.dart';
-import 'package:tagkin_desktop/auth/firebase_desk.dart';
 import 'package:tagkin_desktop/auth/firebase_identity.dart';
 import 'package:tagkin_desktop/auth/firebase_sign_in_page.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
-import 'package:tagkin_desktop/prefs/second_factor_section.dart';
-import 'package:tagkin_desktop/auth/phone_number.dart';
 import 'package:tagkin_desktop/auth/provider_session.dart';
 import 'package:tagkin_desktop/auth/secure_persistor.dart';
 import 'package:tagkin_desktop/config/app_config.dart';
@@ -290,675 +288,6 @@ void main() {
     expect(sessions, 1);
   });
 
-  testWidgets('firebase totp is asked only after the password is accepted', (
-    tester,
-  ) async {
-    var sessions = 0;
-    final client = MockClient((request) async {
-      if (request.url.path.contains('signInWithPassword')) {
-        return http.Response(
-          jsonEncode({
-            'mfaPendingCredential': 'pending-1',
-            'mfaInfo': [
-              {
-                'mfaEnrollmentId': 'enroll-1',
-                'displayName': 'Authenticator app',
-                'totpInfo': {},
-              },
-            ],
-          }),
-          200,
-        );
-      }
-      if (request.url.path.contains('mfaSignIn:finalize')) {
-        return _totpFinalizeResponse(request, code: '654321');
-      }
-      return http.Response('missing', 404);
-    });
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FirebaseSignInPage(
-          config: const FirebasePublicConfig(
-            apiKey: 'public-key',
-            authDomain: 'app.firebaseapp.com',
-            projectId: 'app',
-          ),
-          apiUrl: 'http://localhost:8787',
-          httpClient: client,
-          onSession: (_) => sessions += 1,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-email')),
-      'a@example.com',
-    );
-    await tester.tap(find.byKey(const Key('firebase-use-password')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-password')),
-      'secret',
-    );
-    await tester.tap(find.byKey(const Key('firebase-submit')));
-    await tester.pumpAndSettle();
-    expect(sessions, 0);
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Authenticator app'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('firebase-mfa-add-phone')), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Authenticator app'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-code')), findsOneWidget);
-    expect(find.byKey(const Key('login-hero')), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const Key('firebase-mfa-code')),
-      '000000',
-    );
-    await tester.tap(find.byKey(const Key('firebase-mfa-submit')));
-    await tester.pumpAndSettle();
-    expect(sessions, 0);
-    expect(find.text('That code is wrong.'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const Key('firebase-mfa-code')),
-      '654321',
-    );
-    await tester.tap(find.byKey(const Key('firebase-mfa-submit')));
-    await tester.pumpAndSettle();
-    expect(sessions, 1);
-  });
-
-  testWidgets('a phone and an authenticator are both offered at sign-in', (
-    tester,
-  ) async {
-    final client = MockClient((request) async {
-      if (request.url.path.contains('signInWithPassword')) {
-        return http.Response(
-          jsonEncode({
-            'mfaPendingCredential': 'pending-1',
-            'mfaInfo': [
-              {
-                'mfaEnrollmentId': 'enroll-1',
-                'displayName': 'Authenticator app',
-                'totpInfo': {},
-              },
-              {'mfaEnrollmentId': 'enroll-2', 'phoneInfo': '+XXXXXXXX0100'},
-            ],
-          }),
-          200,
-        );
-      }
-      return http.Response('missing', 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FirebaseSignInPage(
-          config: const FirebasePublicConfig(
-            apiKey: 'public-key',
-            authDomain: 'app.firebaseapp.com',
-            projectId: 'app',
-          ),
-          apiUrl: 'http://localhost:8787',
-          httpClient: client,
-          onSession: (_) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-email')),
-      'a@example.com',
-    );
-    await tester.tap(find.byKey(const Key('firebase-use-password')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-password')),
-      'secret',
-    );
-    await tester.tap(find.byKey(const Key('firebase-submit')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Authenticator app'),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(OutlinedButton, 'Text +XXXXXXXX0100'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-factor-1')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-code')), findsOneWidget);
-    expect(find.text('Send text'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-back')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-factor-0')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-factor-1')), findsOneWidget);
-  });
-
-  testWidgets('a phone-only account can add an authenticator after the text', (
-    tester,
-  ) async {
-    var add = 0;
-    final client = MockClient((request) async {
-      if (request.url.path.contains('signInWithPassword')) {
-        return http.Response(
-          jsonEncode({
-            'mfaPendingCredential': 'pending-1',
-            'mfaInfo': [
-              {'mfaEnrollmentId': 'enroll-2', 'phoneInfo': '+XXXXXXXX0100'},
-            ],
-          }),
-          200,
-        );
-      }
-      return http.Response('missing', 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FirebaseSignInPage(
-          config: const FirebasePublicConfig(
-            apiKey: 'public-key',
-            authDomain: 'app.firebaseapp.com',
-            projectId: 'app',
-          ),
-          apiUrl: 'http://localhost:8787',
-          httpClient: client,
-          onSession: (_) {},
-          onAddAuthenticator: () => add += 1,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-email')),
-      'a@example.com',
-    );
-    await tester.tap(find.byKey(const Key('firebase-use-password')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-password')),
-      'secret',
-    );
-    await tester.tap(find.byKey(const Key('firebase-submit')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Send text +XXXXXXXX0100'),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('firebase-mfa-add-authenticator')),
-      findsOneWidget,
-    );
-    expect(add, 0);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-add-authenticator')));
-    await tester.pumpAndSettle();
-    expect(find.text('Second factor'), findsOneWidget);
-    expect(
-      find.byKey(const Key('firebase-mfa-add-authenticator')),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(OutlinedButton, 'Send text +XXXXXXXX0100'),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Enter the code from the text first. Then you can add an authenticator app.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(find.text('Send text'), findsOneWidget);
-    expect(add, 0);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-choice-back')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-email')), findsOneWidget);
-  });
-
-  testWidgets('an authenticator-only account can add a phone number', (
-    tester,
-  ) async {
-    var addPhone = 0;
-    String? enrolledPhone;
-    var sessions = 0;
-    final client = MockClient((request) async {
-      if (request.url.path.contains('signInWithPassword')) {
-        return http.Response(
-          jsonEncode({
-            'mfaPendingCredential': 'pending-1',
-            'mfaInfo': [
-              {
-                'mfaEnrollmentId': 'enroll-1',
-                'displayName': 'Authenticator app',
-                'totpInfo': {},
-              },
-            ],
-          }),
-          200,
-        );
-      }
-      if (request.url.path.contains('mfaSignIn:finalize')) {
-        return _totpFinalizeResponse(request);
-      }
-      return http.Response('missing', 404);
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FirebaseSignInPage(
-          config: const FirebasePublicConfig(
-            apiKey: 'public-key',
-            authDomain: 'app.firebaseapp.com',
-            projectId: 'app',
-          ),
-          apiUrl: 'http://localhost:8787',
-          httpClient: client,
-          onSession: (_) => sessions += 1,
-          onAddPhone: (phone) {
-            addPhone += 1;
-            enrolledPhone = phone;
-          },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-email')),
-      'a@example.com',
-    );
-    await tester.tap(find.byKey(const Key('firebase-use-password')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('firebase-password')),
-      'secret',
-    );
-    await tester.tap(find.byKey(const Key('firebase-submit')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Authenticator app'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('firebase-mfa-add-phone')), findsOneWidget);
-    expect(addPhone, 0);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-add-phone')));
-    await tester.pumpAndSettle();
-    expect(find.text('Add a phone number'), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-phone')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-code')), findsNothing);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Authenticator app'),
-      findsNothing,
-    );
-    expect(find.byKey(const Key('firebase-mfa-add-phone')), findsNothing);
-    expect(addPhone, 0);
-    expect(sessions, 0);
-
-    await tester.enterText(
-      find.byKey(const Key('firebase-mfa-phone')),
-      '6505550100',
-    );
-    await tester.tap(find.byKey(const Key('firebase-mfa-phone-continue')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-phone')), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-code')), findsOneWidget);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Authenticator app'),
-      findsNothing,
-    );
-
-    await tester.enterText(
-      find.byKey(const Key('firebase-mfa-code')),
-      '654321',
-    );
-    await tester.tap(find.byKey(const Key('firebase-mfa-submit')));
-    await tester.pumpAndSettle();
-    expect(addPhone, 1);
-    expect(enrolledPhone, '+16505550100');
-    expect(sessions, 1);
-  });
-
-  test('require a second factor defaults on', () {
-    expect(const DesktopPrefs().requireSecondFactor, isTrue);
-    expect(const DesktopPrefs().allowAddAccount, isFalse);
-    expect(DesktopPrefs.fromJson(const {}).allowAddAccount, isFalse);
-    expect(
-      DesktopPrefs.fromJson(const {'auth.allowSignOut': true}).allowAddAccount,
-      isTrue,
-    );
-    expect(DesktopPrefs.fromJson(const {}).requireSecondFactor, isTrue);
-    expect(
-      DesktopPrefs.fromJson(const {
-        'auth.requireSecondFactor': false,
-      }).requireSecondFactor,
-      isFalse,
-    );
-  });
-
-  testWidgets('a saved session does not show the second-factor gate', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _gateHost(
-        active: false,
-        client: MockClient((_) async => http.Response('no', 500)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('library')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate')), findsNothing);
-  });
-
-  testWidgets('adding an authenticator shows the code and can be skipped', (
-    tester,
-  ) async {
-    var cleared = 0;
-    final client = MockClient((request) async {
-      if (request.url.path.contains('mfaEnrollment:start')) {
-        return http.Response(
-          jsonEncode({
-            'totpSessionInfo': {
-              'sessionInfo': 'session-1',
-              'sharedSecretKey': 'SECRETKEY',
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('no', 404);
-    });
-    await tester.pumpWidget(
-      _gateHost(
-        active: false,
-        addAuthenticator: true,
-        client: client,
-        onCleared: () => cleared += 1,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Add an authenticator app'), findsWidgets);
-    expect(find.byKey(const Key('settings-totp-secret')), findsOneWidget);
-    expect(find.byKey(const Key('settings-phone')), findsNothing);
-    expect(find.byKey(const Key('library')), findsNothing);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-gate-skip')));
-    await tester.pumpAndSettle();
-    expect(cleared, 1);
-  });
-
-  testWidgets('adding a phone number can be skipped', (tester) async {
-    var cleared = 0;
-    await tester.pumpWidget(
-      _gateHost(
-        active: false,
-        addPhone: true,
-        client: MockClient((_) async => http.Response('no', 404)),
-        onCleared: () => cleared += 1,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Add a phone number'), findsOneWidget);
-    expect(find.byKey(const Key('settings-phone')), findsOneWidget);
-    expect(find.byKey(const Key('settings-add-totp')), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-skip')), findsOneWidget);
-    expect(cleared, 0);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-gate-skip')));
-    await tester.pumpAndSettle();
-    expect(cleared, 1);
-  });
-
-  testWidgets('authenticator setup asks to scan once, then for the code', (
-    tester,
-  ) async {
-    final client = MockClient((request) async {
-      if (request.url.path.contains('mfaEnrollment:start')) {
-        return http.Response(
-          jsonEncode({
-            'totpSessionInfo': {
-              'sessionInfo': 'session-1',
-              'sharedSecretKey': 'SECRETKEY',
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('no', 404);
-    });
-    await tester.pumpWidget(
-      _gateHost(active: false, addAuthenticator: true, client: client),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings-totp-secret')), findsOneWidget);
-    expect(find.text('SECRETKEY'), findsOneWidget);
-    expect(find.byKey(const Key('settings-totp-next')), findsOneWidget);
-    expect(find.byKey(const Key('settings-totp-code')), findsNothing);
-    expect(find.textContaining('Do not scan this code again.'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('settings-totp-next')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings-totp-code')), findsOneWidget);
-    expect(find.byKey(const Key('settings-totp-secret')), findsNothing);
-    expect(find.textContaining('6-digit code'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('firebase-mfa-gate-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('SECRETKEY'), findsOneWidget);
-    expect(find.byKey(const Key('settings-totp-code')), findsNothing);
-    expect(find.byKey(const Key('settings-totp-next')), findsOneWidget);
-  });
-
-  testWidgets('each gate step has its own title, Verify, and no Sign out', (
-    tester,
-  ) async {
-    final client = MockClient((request) async {
-      if (request.url.path.contains('accounts:lookup')) {
-        return http.Response(jsonEncode({'users': <Object>[]}), 200);
-      }
-      if (request.url.path.contains('mfaEnrollment:start')) {
-        return http.Response(
-          jsonEncode({
-            'totpSessionInfo': {
-              'sessionInfo': 'session-1',
-              'sharedSecretKey': 'SECRETKEY',
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('no', 404);
-    });
-    await tester.pumpWidget(
-      _gateHost(
-        active: true,
-        newAccount: true,
-        prefs: const DesktopPrefs(requireSecondFactor: false),
-        client: client,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Choice page keeps the account title, Continue, and Sign out.
-    expect(find.text('Create your account'), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate-sign-out')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate-skip-new')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate-back')), findsNothing);
-
-    await tester.tap(find.byKey(const Key('settings-add-totp')));
-    await tester.pumpAndSettle();
-    expect(find.text('Scan this code'), findsOneWidget);
-    expect(find.text('Create your account'), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-sign-out')), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-skip-new')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('firebase-mfa-gate-back')),
-        matching: find.byType(Text),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is OutlinedButton && w.key == const Key('firebase-mfa-gate-back'),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const Key('settings-totp-next')));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter the code'), findsOneWidget);
-    expect(find.text('Verify'), findsOneWidget);
-    expect(find.text('Add authenticator'), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-sign-out')), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-skip-new')), findsNothing);
-
-    // Back returns to the QR, then to the choice page.
-    await tester.tap(find.byKey(const Key('firebase-mfa-gate-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('Scan this code'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('firebase-mfa-gate-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('Create your account'), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate-sign-out')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate-skip-new')), findsOneWidget);
-  });
-
-  testWidgets('the text code step is titled Enter the code', (tester) async {
-    final session = FirebaseSession(
-      idToken: _verifiedToken(),
-      refreshToken: 'refresh',
-      expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
-      localId: 'uid-1',
-      email: 'a@example.com',
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          firebaseDeskProvider.overrideWithValue(
-            FirebaseDesk(
-              apiUrl: 'http://localhost:8787',
-              config: const FirebasePublicConfig(
-                apiKey: 'public-key',
-                authDomain: 'app.firebaseapp.com',
-                projectId: 'app',
-              ),
-              session: session,
-              onSession: (_) {},
-              onSignOut: () async {},
-            ),
-          ),
-        ],
-        child: const MaterialApp(
-          home: SecondFactorSection(gate: true, showSmsCodeField: true),
-        ),
-      ),
-    );
-    expect(find.text('Enter the code'), findsOneWidget);
-    expect(find.text('Verify'), findsOneWidget);
-    expect(find.text('Add phone'), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate-sign-out')), findsNothing);
-  });
-
-  testWidgets('the text code field says the text can take a minute', (
-    tester,
-  ) async {
-    final session = FirebaseSession(
-      idToken: _verifiedToken(),
-      refreshToken: 'refresh',
-      expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
-      localId: 'uid-1',
-      email: 'a@example.com',
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          firebaseDeskProvider.overrideWithValue(
-            FirebaseDesk(
-              apiUrl: 'http://localhost:8787',
-              config: const FirebasePublicConfig(
-                apiKey: 'public-key',
-                authDomain: 'app.firebaseapp.com',
-                projectId: 'app',
-              ),
-              session: session,
-              onSession: (_) {},
-              onSignOut: () async {},
-            ),
-          ),
-        ],
-        child: const MaterialApp(
-          home: SecondFactorSection(gate: true, showSmsCodeField: true),
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('settings-sms-code')), findsOneWidget);
-    expect(find.text(kTextCodeDelayNote), findsOneWidget);
-  });
-
-  testWidgets('a fresh sign-in with no factor shows the enrollment gate', (
-    tester,
-  ) async {
-    final client = MockClient((request) async {
-      if (request.url.path.contains('accounts:lookup')) {
-        return http.Response(jsonEncode({'users': <Object>[]}), 200);
-      }
-      return http.Response('no', 404);
-    });
-    await tester.pumpWidget(_gateHost(active: true, client: client));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('firebase-mfa-gate')), findsOneWidget);
-    expect(find.byKey(const Key('login-hero')), findsOneWidget);
-    expect(find.text('Show second factors'), findsNothing);
-    expect(find.byKey(const Key('settings-add-totp')), findsOneWidget);
-    expect(find.byKey(const Key('library')), findsNothing);
-  });
-
-  testWidgets('a fresh sign-in that already has a factor opens the library', (
-    tester,
-  ) async {
-    var cleared = 0;
-    final client = MockClient((request) async {
-      if (request.url.path.contains('accounts:lookup')) {
-        return http.Response(
-          jsonEncode({
-            'users': [
-              {
-                'mfaInfo': [
-                  {
-                    'mfaEnrollmentId': 'enroll-1',
-                    'totpInfo': <String, Object>{},
-                    'displayName': 'Authenticator app',
-                  },
-                ],
-              },
-            ],
-          }),
-          200,
-        );
-      }
-      return http.Response('no', 404);
-    });
-    await tester.pumpWidget(
-      _gateHost(active: true, client: client, onCleared: () => cleared += 1),
-    );
-    await tester.pumpAndSettle();
-    expect(cleared, 1);
-    expect(find.byKey(const Key('library')), findsOneWidget);
-    expect(find.byKey(const Key('firebase-mfa-gate')), findsNothing);
-  });
-
   test('password sign-up is a new account even without isNewUser', () async {
     final client = MockClient((request) async {
       expect(request.url.path, '/v1/accounts:signUp');
@@ -1156,7 +485,6 @@ void main() {
     await _createAccount(tester);
     expect(find.byKey(const Key('signed-in-home')), findsOneWidget);
     expect(find.text('Create your account'), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate')), findsNothing);
     final roster = FirebaseAccountRoster(
       secure: store,
       directory: MemoryAccountDirectory(),
@@ -1238,7 +566,6 @@ void main() {
     await tester.tap(find.byKey(const Key('firebase-submit')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('signed-in-home')), findsOneWidget);
-    expect(find.text('Add a second factor'), findsNothing);
     expect(find.byKey(const Key('switch-account')), findsNothing);
     expect(find.byKey(const Key('sign-out')), findsNothing);
   });
@@ -1354,7 +681,6 @@ void main() {
     );
     expect(find.byKey(const Key('signed-in-home')), findsOneWidget);
     expect(find.text('Create your account'), findsNothing);
-    expect(find.byKey(const Key('firebase-mfa-gate')), findsNothing);
   });
 
   testWidgets('a removed account asks to set it up again', (tester) async {
@@ -1474,53 +800,161 @@ void main() {
     expect(find.byKey(const Key('firebase-sign-in')), findsNothing);
     expect(find.byKey(const Key('account-chooser-title')), findsNothing);
   });
+
+  group('Verify your email', () {
+    testWidgets('a 403 email_not_verified from /me shows Verify your email, not the library', (
+      tester,
+    ) async {
+      final store = MemorySecureKeyValueStore();
+      await _writeStoredSession(store);
+      final mail = _VerifyMail();
+      await _pumpShell(
+        tester,
+        store: store,
+        library: true,
+        client: mail.client(),
+      );
+      expect(find.text('Verify your email'), findsOneWidget);
+      expect(find.byKey(const Key('verify-email-send')), findsOneWidget);
+      expect(find.textContaining('a@example.com'), findsWidgets);
+      expect(find.byKey(const Key('signed-in-home')), findsNothing);
+    });
+
+    testWidgets('Send verification email posts VERIFY_EMAIL with the session token and says it was sent', (
+      tester,
+    ) async {
+      final store = MemorySecureKeyValueStore();
+      await _writeStoredSession(store);
+      final mail = _VerifyMail();
+      await _pumpShell(
+        tester,
+        store: store,
+        library: true,
+        client: mail.client(),
+      );
+      await tester.tap(find.byKey(const Key('verify-email-send')));
+      await tester.pumpAndSettle();
+      expect(mail.sent, hasLength(1));
+      expect(mail.sent.single['requestType'], 'VERIFY_EMAIL');
+      // The stored session had expired, so this is the token Firebase refreshed.
+      expect(mail.sent.single['idToken'], 'id-unverified');
+      expect(find.byKey(const Key('verify-email-sent')), findsOneWidget);
+      expect(
+        find.textContaining('Verification email sent to a@example.com'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("I've verified refreshes the session and opens the library, and stays while Firebase still says no", (
+      tester,
+    ) async {
+      final store = MemorySecureKeyValueStore();
+      await _writeStoredSession(store);
+      final mail = _VerifyMail();
+      await _pumpShell(
+        tester,
+        store: store,
+        library: true,
+        client: mail.client(),
+      );
+      await tester.tap(find.byKey(const Key('verify-email-done')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('verify-email-still')), findsOneWidget);
+      expect(find.byKey(const Key('signed-in-home')), findsNothing);
+
+      mail.linkClicked = true;
+      await tester.tap(find.byKey(const Key('verify-email-done')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('signed-in-home')), findsOneWidget);
+      expect(find.text('Verify your email'), findsNothing);
+    });
+
+    testWidgets('a 403 email_not_verified in the middle of a session shows the page again', (
+      tester,
+    ) async {
+      final store = MemorySecureKeyValueStore();
+      await _writeStoredSession(store);
+      final mail = _VerifyMail()..meVerified = true;
+      await _pumpShell(
+        tester,
+        store: store,
+        library: true,
+        client: mail.client(),
+        signedInHome: Consumer(
+          builder: (context, ref, _) => TextButton(
+            key: const Key('signed-in-home'),
+            onPressed: () async {
+              try {
+                await ref.read(apiClientProvider).get('/items');
+              } on ApiException {
+                // The shell reacts to the 403.
+              }
+            },
+            child: const Text('library'),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('signed-in-home')), findsOneWidget);
+
+      mail.meVerified = false;
+      await tester.tap(find.byKey(const Key('signed-in-home')));
+      await tester.pumpAndSettle();
+      expect(find.text('Verify your email'), findsOneWidget);
+      expect(find.byKey(const Key('signed-in-home')), findsNothing);
+    });
+  });
 }
 
-Widget _gateHost({
-  required bool active,
-  required http.Client client,
-  bool addAuthenticator = false,
-  bool addPhone = false,
-  bool newAccount = false,
-  DesktopPrefs? prefs,
-  VoidCallback? onCleared,
-}) {
-  final session = FirebaseSession(
-    idToken: _verifiedToken(),
-    refreshToken: 'refresh',
-    expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
-    localId: 'uid-1',
-    email: 'a@example.com',
-  );
-  return ProviderScope(
-    overrides: [
-      if (prefs != null) desktopPrefsProvider.overrideWithValue(prefs),
-      firebaseDeskProvider.overrideWithValue(
-        FirebaseDesk(
-          apiUrl: 'http://localhost:8787',
-          config: const FirebasePublicConfig(
-            apiKey: 'public-key',
-            authDomain: 'app.firebaseapp.com',
-            projectId: 'app',
-          ),
-          session: session,
-          onSession: (_) {},
-          onSignOut: () async {},
-        ),
-      ),
-    ],
-    child: MaterialApp(
-      home: SecondFactorGate(
-        active: active,
-        newAccount: newAccount,
-        addAuthenticator: addAuthenticator,
-        addPhone: addPhone,
-        httpClient: client,
-        onCleared: onCleared ?? () {},
-        child: const Text('library', key: Key('library')),
-      ),
-    ),
-  );
+/// Firebase and tagkin-api as the Verify your email page sees them. `/me` and
+/// `/items` answer 403 until a token Firebase issued after the link was
+/// clicked reaches them.
+class _VerifyMail {
+  bool linkClicked = false;
+  bool meVerified = false;
+  final List<Map<String, Object?>> sent = [];
+
+  http.Client client() {
+    return MockClient((request) async {
+      final path = request.url.path;
+      if (path.contains('accounts:sendOobCode')) {
+        sent.add(jsonDecode(request.body) as Map<String, Object?>);
+        return http.Response(jsonEncode({'email': 'a@example.com'}), 200);
+      }
+      if (request.url.host.contains('securetoken')) {
+        return http.Response(
+          jsonEncode({
+            'id_token': linkClicked ? 'id-verified' : 'id-unverified',
+            'refresh_token': 'refresh-2',
+            'expires_in': '3600',
+            'user_id': 'uid-1',
+          }),
+          200,
+        );
+      }
+      if (path == '/me' || path == '/items') {
+        final ok = meVerified ||
+            request.headers['Authorization'] == 'Bearer id-verified';
+        if (!ok) {
+          return http.Response(
+            jsonEncode({
+              'code': 'email_not_verified',
+              'message': 'Verify your email address to continue',
+            }),
+            403,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'id': 'acc_1',
+            'email': 'a@example.com',
+            'createdAt': '2026-07-18T00:00:00.000Z',
+          }),
+          200,
+        );
+      }
+      return http.Response('missing', 404);
+    });
+  }
 }
 
 const _publicConfig = FirebasePublicConfig(
@@ -1555,7 +989,6 @@ Future<http.Response> _unusedIdentity(http.Request request) async {
 
 http.Client _shellClient({
   required Future<http.Response> Function(http.Request request) onIdentity,
-  bool factors = false,
   int tokenStatus = 200,
   String? tokenCode,
   String tokenExpiresIn = '3600',
@@ -1565,25 +998,7 @@ http.Client _shellClient({
   return MockClient((request) async {
     final path = request.url.path;
     if (path.contains('accounts:lookup')) {
-      if (!factors) {
-        return http.Response(jsonEncode({'users': <Object>[]}), 200);
-      }
-      return http.Response(
-        jsonEncode({
-          'users': [
-            {
-              'mfaInfo': [
-                {
-                  'mfaEnrollmentId': 'enroll-1',
-                  'totpInfo': <String, Object>{},
-                  'displayName': 'Authenticator app',
-                },
-              ],
-            },
-          ],
-        }),
-        200,
-      );
+      return http.Response(jsonEncode({'users': <Object>[]}), 200);
     }
     if (request.url.host.contains('securetoken')) {
       tokenCalls += 1;
@@ -1634,6 +1049,7 @@ Future<SecureKeyValueStore> _pumpShell(
   AccountDirectory? directory,
   DesktopPrefs? prefs,
   bool library = false,
+  Widget signedInHome = const Text('library', key: Key('signed-in-home')),
 }) async {
   final memory = store ?? MemorySecureKeyValueStore();
   await tester.pumpWidget(
@@ -1668,11 +1084,7 @@ Future<SecureKeyValueStore> _pumpShell(
           collectionsStoreProvider.overrideWithValue(MemoryCollectionsStore()),
         ],
       ],
-      child: const MaterialApp(
-        home: AuthShell(
-          signedInHome: Text('library', key: Key('signed-in-home')),
-        ),
-      ),
+      child: MaterialApp(home: AuthShell(signedInHome: signedInHome)),
     ),
   );
   await tester.pumpAndSettle();
@@ -1710,52 +1122,4 @@ Future<void> _writeStoredSession(
     secure: store,
     directory: directory ?? MemoryAccountDirectory(),
   ).remember(session);
-}
-
-/// Firebase accepts only a top-level enrollment id and a code object whose
-/// single key is verificationCode. Anything else is the invalid-argument error.
-http.Response _totpFinalizeResponse(http.Request request, {String? code}) {
-  final body = jsonDecode(request.body) as Map<String, dynamic>;
-  final totp = body['totpVerificationInfo'];
-  final keys = totp is Map
-      ? totp.keys.map((key) => '$key').toSet()
-      : <String>{};
-  final enrollmentId = body['mfaEnrollmentId'];
-  if (enrollmentId is! String ||
-      enrollmentId.isEmpty ||
-      keys.length != 1 ||
-      !keys.contains('verificationCode')) {
-    return http.Response(
-      jsonEncode({
-        'error': {'message': 'Request contains an invalid argument.'},
-      }),
-      400,
-    );
-  }
-  if (code != null && totp['verificationCode'] != code) {
-    return http.Response(
-      jsonEncode({
-        'error': {'message': 'INVALID_CODE'},
-      }),
-      400,
-    );
-  }
-  return http.Response(
-    jsonEncode({
-      'idToken': 'id-1',
-      'refreshToken': 'refresh-1',
-      'expiresIn': '3600',
-      'localId': 'uid-1',
-      'email': 'a@example.com',
-    }),
-    200,
-  );
-}
-
-String _verifiedToken() {
-  String part(Object value) {
-    return base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  }
-
-  return '${part({'alg': 'none'})}.${part({'email_verified': true})}.x';
 }

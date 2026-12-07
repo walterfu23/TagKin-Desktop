@@ -162,12 +162,16 @@ paths:
       operationId: sendEmailSignInCode
       summary: Email a Firebase sign-in code as an alternative to a password
       description: >
-        No bearer. Body is the email address. When that address has a Firebase
-        user, the API emails a 6-digit code and stores a one-time email-link
-        code. The response never contains either code, and it is the same shape
-        when the address is unknown. This is a first factor, not a second
-        factor. Clerk does not use this route. 429 when a code was sent in the
-        last minute or the caller is sending too often. 503 when outbound mail
+        No bearer. Body is the email address. Only an address that already has a
+        Firebase user gets a code: the API emails a 6-digit code and stores a
+        one-time email-link code. A new person signs up with a password or
+        Google instead. The response never contains either code, and it is the
+        same shape when the address is unknown. This is a first factor, not a
+        second factor. Clerk does not use this route. 429 when a code was sent
+        in the last minute, when 5 codes were sent to this address in the last
+        hour, or when the caller's address sent more than 20 in 10 minutes. The
+        caller's address is the connection address; `x-forwarded-for` counts only
+        when the operator sets `TRUST_PROXY_HEADERS=1`. 503 when outbound mail
         or the Firebase service account is not configured.
       requestBody:
         required: true
@@ -211,8 +215,11 @@ paths:
         desktop passes to Identity Toolkit `signInWithEmailLink`. That call
         is the sign-in. If the account has SMS or an authenticator app
         enrolled, Identity Toolkit still requires that second factor. A wrong
-        code stays unauthorized. Five wrong tries lock the challenge until a
-        new code is sent. The response does not create a TagKin account.
+        code stays unauthorized. Five wrong tries lock the challenge for the
+        hour, and a new code does not clear them. When the Firebase user's email
+        is unverified and it has a password, that password is removed first, so
+        a password set by someone who never proved the address stops working.
+        The response does not create a TagKin account.
       requestBody:
         required: true
         content:
@@ -248,7 +255,9 @@ paths:
         Owner is derived from the bearer token (R10). Optional `clientSupport`
         reports whether this `X-TagKin-Client` is current, behind latest, or
         below the minimum. `/me` itself is never 426 so a blocked desktop can
-        still bootstrap and render Update required.
+        still bootstrap and render Update required. With Firebase, a token
+        whose email Firebase has not verified is 403 `email_not_verified` on
+        this and every authenticated route, and no account is created for it.
       parameters:
         - $ref: "#/components/parameters/TagKinClient"
       responses:
@@ -260,6 +269,8 @@ paths:
                 $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EmailNotVerified"
 
   /me/delete:
     post:
@@ -2238,6 +2249,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    EmailNotVerified:
+      description: >
+        Firebase has not verified this sign-in's email address. The client asks
+        Firebase to send its verification email, then refreshes the session.
+        No account exists for the address until it is verified.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: email_not_verified
+            message: Verify your email address to continue
     ClientTooOld:
       description: >
         Desktop client is below MIN_DESKTOP_CLIENT_VERSION. Update and retry.

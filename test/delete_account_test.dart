@@ -274,6 +274,37 @@ void main() {
       expect((await store.load()).collections, isEmpty);
     });
 
+    testWidgets('the dialog says what is deleted and what stays', (
+      tester,
+    ) async {
+      await openSettings(
+        tester,
+        email: 'ann@example.com',
+        onDelete: (_) => _json({'deleted': true, 'remoteFailed': 0}),
+      );
+      expect(
+        find.textContaining(
+          'permanently deletes your TagKin account now: your library, '
+          'people, faces, tags, comments, corrections, credits, and sign-in',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('It cannot be undone.'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Your original photos and videos are never touched.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'A record of any paid credit purchase stays for accounting, '
+          'with no link to you.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('an account with no email confirms with DELETE', (
       tester,
     ) async {

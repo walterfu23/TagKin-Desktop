@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:http/http.dart' as http;
 
 /// Thrown when tagkin-api returns 401 Unauthorized.
@@ -61,6 +62,7 @@ class ApiClient {
     this.timeout = const Duration(seconds: 30),
     this.clientIdentity,
     this.onClientTooOld,
+    this.onEmailNotVerified,
   }) : _http = httpClient ?? http.Client();
 
   /// tagkin-api origin, no trailing slash.
@@ -74,6 +76,10 @@ class ApiClient {
 
   /// Invoked when a 426 `client_too_old` response is mapped.
   final void Function(ClientTooOldException error)? onClientTooOld;
+
+  /// Invoked when a 403 `email_not_verified` response is mapped. The call
+  /// still throws [ApiException].
+  final VoidCallback? onEmailNotVerified;
 
   final http.Client _http;
 
@@ -212,6 +218,9 @@ class ApiClient {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final parsed = _tryParseError(response.body);
+      if (response.statusCode == 403 && parsed?.code == 'email_not_verified') {
+        onEmailNotVerified?.call();
+      }
       throw ApiException(
         statusCode: response.statusCode,
         message: parsed?.message ?? response.reasonPhrase ?? 'Request failed',

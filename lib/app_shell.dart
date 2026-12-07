@@ -21,6 +21,7 @@ import 'package:tagkin_desktop/auth/macos_oauth_deep_links.dart';
 import 'package:tagkin_desktop/auth/macos_oauth_return_hint.dart';
 import 'package:tagkin_desktop/auth/provider_session.dart';
 import 'package:tagkin_desktop/auth/secure_persistor.dart';
+import 'package:tagkin_desktop/auth/verify_email_page.dart';
 import 'package:tagkin_desktop/api/api_client.dart';
 import 'package:tagkin_desktop/api/comments_repository.dart';
 import 'package:tagkin_desktop/api/corrections_repository.dart';
@@ -699,6 +700,10 @@ class _FirebaseSignedInHostState extends ConsumerState<_FirebaseSignedInHost> {
     super.initState();
     _session = widget.session;
     _bindCatalog();
+    // A previous sign-in's Verify your email state must not carry over.
+    Future.microtask(() {
+      if (mounted) ref.read(emailNotVerifiedProvider.notifier).state = false;
+    });
     _client = ApiClient(
       baseUrl: widget.config.apiUrl,
       tokenProvider: _token,
@@ -706,6 +711,9 @@ class _FirebaseSignedInHostState extends ConsumerState<_FirebaseSignedInHost> {
       clientIdentity: ref.read(clientIdentityProvider).headerValue,
       onClientTooOld: (_) {
         ref.read(forceUpdateRequiredProvider.notifier).state = true;
+      },
+      onEmailNotVerified: () {
+        ref.read(emailNotVerifiedProvider.notifier).state = true;
       },
     );
   }
@@ -1163,8 +1171,16 @@ class _AccountBootstrapState extends ConsumerState<AccountBootstrap> {
     });
   }
 
+  Widget _verifyEmailPage() => VerifyEmailPage(
+    onSignOut: widget.onSignOut,
+    onVerified: () async {
+      setState(() => _future = _load());
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(emailNotVerifiedProvider)) return _verifyEmailPage();
     return FutureBuilder<Account>(
       future: _future,
       builder: (context, snapshot) {
@@ -1177,6 +1193,11 @@ class _AccountBootstrapState extends ConsumerState<AccountBootstrap> {
         }
         if (snapshot.hasError) {
           final error = snapshot.error!;
+          if (error is ApiException &&
+              error.statusCode == 403 &&
+              error.code == 'email_not_verified') {
+            return _verifyEmailPage();
+          }
           if (error is ClientTooOldException) {
             return UpdateRequiredPage(
               support: null,

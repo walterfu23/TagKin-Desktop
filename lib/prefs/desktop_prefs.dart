@@ -36,7 +36,6 @@ class DesktopPrefs {
     this.exportMusicPrompt = '',
     this.exportSoundtrackUnderVideoPercent = 5,
     this.exportMusicLoopCount = 2,
-    this.requireSecondFactor = true,
     this.allowAddAccount = false,
     this.themeId = kDefaultThemeId,
     this.themeScope = ThemeScope.all,
@@ -100,11 +99,6 @@ class DesktopPrefs {
 
   /// Job status poll interval while analyze/upload runs.
   final int jobsPollIntervalSeconds;
-
-  /// When true (default), a fresh Firebase sign-in with no second factor
-  /// stops until one is added. A saved session is not interrupted. An
-  /// enrolled factor is still asked for when this is off.
-  final bool requireSecondFactor;
 
   /// When true, the account list can add another account.
   /// Off by default. Saved sign-ins stay either way.
@@ -311,7 +305,6 @@ class DesktopPrefs {
     String? exportMusicPrompt,
     int? exportSoundtrackUnderVideoPercent,
     int? exportMusicLoopCount,
-    bool? requireSecondFactor,
     bool? allowAddAccount,
     String? themeId,
     ThemeScope? themeScope,
@@ -360,7 +353,6 @@ class DesktopPrefs {
           exportSoundtrackUnderVideoPercentOrDefault,
       exportMusicLoopCount:
           exportMusicLoopCount ?? exportMusicLoopCountOrDefault,
-      requireSecondFactor: requireSecondFactor ?? this.requireSecondFactor,
       allowAddAccount: allowAddAccount ?? this.allowAddAccount,
       themeId: canonicalThemeId(themeId ?? this.themeId),
       themeScope: themeScope ?? this.themeScope,
@@ -397,7 +389,6 @@ class DesktopPrefs {
     'export.soundtrackUnderVideoPercent':
         exportSoundtrackUnderVideoPercentOrDefault,
     'export.musicLoopCount': exportMusicLoopCountOrDefault,
-    'auth.requireSecondFactor': requireSecondFactor,
     'auth.allowAddAccount': allowAddAccount,
     'ui.theme': canonicalThemeId(themeId),
     'ui.themeScope': themeScope == ThemeScope.collection ? 'collection' : 'all',
@@ -563,7 +554,6 @@ class DesktopPrefs {
         min: exportMusicLoopCountMin,
         max: exportMusicLoopCountMax,
       ),
-      requireSecondFactor: flag('auth.requireSecondFactor', fallback: true),
       allowAddAccount: json.containsKey('auth.allowAddAccount')
           ? flag('auth.allowAddAccount', fallback: false)
           : flag('auth.allowSignOut', fallback: false),
@@ -608,7 +598,6 @@ class DesktopPrefs {
       other.exportSoundtrackUnderVideoPercentOrDefault ==
           exportSoundtrackUnderVideoPercentOrDefault &&
       other.exportMusicLoopCountOrDefault == exportMusicLoopCountOrDefault &&
-      other.requireSecondFactor == requireSecondFactor &&
       other.allowAddAccount == allowAddAccount &&
       other.themeId == themeId &&
       other.themeScope == themeScope;
@@ -641,7 +630,6 @@ class DesktopPrefs {
     exportMusicPromptOrDefault,
     exportSoundtrackUnderVideoPercentOrDefault,
     exportMusicLoopCountOrDefault,
-    requireSecondFactor,
     allowAddAccount,
     themeId,
     themeScope,

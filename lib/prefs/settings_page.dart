@@ -66,7 +66,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   late TextEditingController _exportMusicPrompt;
   late int _exportSoundtrackUnderVideoPercent;
   late int _exportMusicLoopCount;
-  late bool _requireSecondFactor;
   late bool _allowAddAccount;
   late String _globalThemeId;
   late ThemeScope _themeScope;
@@ -119,7 +118,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _exportSoundtrackUnderVideoPercent =
         prefs.exportSoundtrackUnderVideoPercentOrDefault;
     _exportMusicLoopCount = prefs.exportMusicLoopCountOrDefault;
-    _requireSecondFactor = prefs.requireSecondFactor;
     _allowAddAccount = prefs.allowAddAccount;
     _globalThemeId = prefs.themeId;
     _themeScope = prefs.themeScope;
@@ -197,7 +195,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _exportSoundtrackUnderVideoPercent =
         prefs.exportSoundtrackUnderVideoPercentOrDefault;
     _exportMusicLoopCount = prefs.exportMusicLoopCountOrDefault;
-    _requireSecondFactor = prefs.requireSecondFactor;
     _allowAddAccount = prefs.allowAddAccount;
     _familiarSeen = _familiarRegions.text;
     _suppressFamiliarUndo = false;
@@ -265,7 +262,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       'export.musicPrompt': _exportMusicPrompt.text,
       'export.soundtrackUnderVideoPercent': _exportSoundtrackUnderVideoPercent,
       'export.musicLoopCount': _exportMusicLoopCount,
-      'auth.requireSecondFactor': _requireSecondFactor,
       'auth.allowAddAccount': _allowAddAccount,
       'ui.theme': _globalThemeId,
       'ui.themeScope': _themeScope == ThemeScope.collection

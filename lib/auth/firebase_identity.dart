@@ -119,35 +119,6 @@ Uri googleAuthorizeUri({
   });
 }
 
-class MfaFactor {
-  const MfaFactor({
-    required this.enrollmentId,
-    required this.kind,
-    required this.label,
-  });
-
-  final String enrollmentId;
-
-  /// `phone` or `totp`.
-  final String kind;
-  final String label;
-}
-
-class MfaChallenge {
-  const MfaChallenge({required this.pendingCredential, required this.factors});
-
-  final String pendingCredential;
-  final List<MfaFactor> factors;
-}
-
-/// Identity Toolkit accepted the first factor and still needs SMS or TOTP.
-class MfaRequired implements Exception {
-  MfaRequired(this.challenge);
-  final MfaChallenge challenge;
-  @override
-  String toString() => 'A second factor is required.';
-}
-
 class EmailCodeStart {
   const EmailCodeStart({required this.emailMasked});
 
@@ -338,6 +309,37 @@ Future<FirebaseSession> signInWithGoogleCode({
   }
 }
 
+/// Asks Firebase to email its own verification link to the session's address.
+/// Firebase sends the mail, hosts the page the link opens, and records the
+/// result; TagKin never sees a code.
+Future<void> sendFirebaseVerificationEmail({
+  required FirebasePublicConfig config,
+  required String idToken,
+  http.Client? httpClient,
+}) async {
+  final client = httpClient ?? http.Client();
+  final close = httpClient == null;
+  try {
+    final res = await client.post(
+      Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${Uri.encodeQueryComponent(config.apiKey)}',
+      ),
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({'requestType': 'VERIFY_EMAIL', 'idToken': idToken}),
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) return;
+    final code = _firebaseErrorCode(_jsonMap(res));
+    throw FirebaseAuthException(
+      code != null && code.startsWith('TOO_MANY_ATTEMPTS')
+          ? 'Too many emails were sent. Try again later.'
+          : 'Could not send the verification email'
+                '${code == null ? '' : ' ($code)'}.',
+    );
+  } finally {
+    if (close) client.close();
+  }
+}
+
 /// Exchanges the one-time code from [verifyEmailSignInCode].
 Future<FirebaseSession> signInWithEmailLink({
   required FirebasePublicConfig config,
@@ -398,8 +400,6 @@ FirebaseSession _sessionFromIdentity(
   bool forceNewUser = false,
 }) {
   final json = _jsonMap(res);
-  final challenge = _mfaChallenge(json);
-  if (challenge != null) throw MfaRequired(challenge);
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw FirebaseAuthException(_firebaseMessage(json));
   }
@@ -419,51 +419,6 @@ FirebaseSession _sessionFromIdentity(
     email: email is String && email.isNotEmpty ? email : null,
     isNewUser: forceNewUser || json['isNewUser'] == true,
   );
-}
-
-MfaChallenge? _mfaChallenge(Map<String, dynamic> json) {
-  var pending = json['mfaPendingCredential'];
-  var info = json['mfaInfo'];
-  final error = json['error'];
-  if (error is Map && error['message'] is String) {
-    final message = error['message'] as String;
-    final colon = message.indexOf('{');
-    if (colon >= 0) {
-      try {
-        final embedded = jsonDecode(message.substring(colon));
-        if (embedded is Map) {
-          pending ??= embedded['mfaPendingCredential'];
-          info ??= embedded['mfaInfo'];
-        }
-      } on FormatException {
-        // The error text is not an embedded MFA payload.
-      }
-    }
-  }
-  if (pending is! String || pending.isEmpty || info is! List) return null;
-  final factors = <MfaFactor>[];
-  for (final raw in info) {
-    if (raw is! Map) continue;
-    final id = raw['mfaEnrollmentId'];
-    if (id is! String || id.isEmpty) continue;
-    final phone = raw['phoneInfo'];
-    if (phone is String && phone.isNotEmpty) {
-      factors.add(MfaFactor(enrollmentId: id, kind: 'phone', label: phone));
-      continue;
-    }
-    if (raw['totpInfo'] != null) {
-      final name = raw['displayName'];
-      factors.add(
-        MfaFactor(
-          enrollmentId: id,
-          kind: 'totp',
-          label: name is String && name.isNotEmpty ? name : 'Authenticator app',
-        ),
-      );
-    }
-  }
-  if (factors.isEmpty) return null;
-  return MfaChallenge(pendingCredential: pending, factors: factors);
 }
 
 String? _emailFromIdToken(String idToken) {
