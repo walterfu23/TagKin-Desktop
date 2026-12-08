@@ -3318,6 +3318,41 @@ void main() {
     expect(find.byKey(const Key('source-group-retry-$shared')), findsNothing);
   });
 
+  testWidgets(
+    'folder Retry re-analyzes a failed photo and skips a refused photo with a ready ref',
+    (tester) async {
+      const shared = '/albums/retry_refused';
+      final failed = fixtureItem(
+        id: 'retry_fail',
+        sourceRef: 'file://$shared/fail.jpg',
+        analysisRef: 'ref_fail',
+        analysisRefState: AnalysisRefState.ready,
+        processingStatus: ProcessingStatus.failed,
+      );
+      final refused = fixtureItem(
+        id: 'retry_refused',
+        sourceRef: 'file://$shared/refused.jpg',
+        analysisRef: 'ref_refused',
+        analysisRefState: AnalysisRefState.ready,
+        processingStatus: ProcessingStatus.refused,
+      );
+      final items = FakeItemsRepository(items: [failed, refused]);
+      final jobs = FakeJobsRepository(
+        libraryItems: items,
+        onAnalyzed: items.replaceItem,
+      );
+      await _pumpLibrary(tester, items: items, jobs: jobs);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('source-group-retry-$shared')),
+      );
+      await tester.tap(find.byKey(const Key('source-group-retry-$shared')));
+      await tester.pumpAndSettle();
+
+      expect(jobs.analyzedItemIds, ['retry_fail']);
+    },
+  );
+
   testWidgets('folder Retry re-analyzes a failed video in that folder', (
     tester,
   ) async {

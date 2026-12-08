@@ -19,7 +19,15 @@ void main() {
     }
     final all = await repo.listAllUnassignedAppearances();
     expect(all, hasLength(501));
+    expect(repo.unassignedLimits.first, 500);
     final found = await repo.findUnassignedAppearanceByTagId('tag_500');
     expect(found?.id, 'ap_500');
+  });
+
+  test('listAllUnassignedAppearances requests at most the server tray max',
+      () async {
+    final repo = FakePersonsRepository();
+    await repo.listAllUnassignedAppearances(pageSize: 500, serverMax: 120);
+    expect(repo.unassignedLimits, [120]);
   });
 }

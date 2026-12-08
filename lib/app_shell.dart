@@ -31,6 +31,7 @@ import 'package:tagkin_desktop/api/item_lists_repository.dart';
 import 'package:tagkin_desktop/api/me_repository.dart';
 import 'package:tagkin_desktop/api/persons_repository.dart';
 import 'package:tagkin_desktop/api/usage_repository.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/api/credits_repository.dart';
 import 'package:tagkin_desktop/branding.g.dart';
 import 'package:tagkin_desktop/config/app_config.dart';
@@ -1356,6 +1357,7 @@ class _SignedInScaffoldState extends ConsumerState<_SignedInScaffold>
       if (!mounted) return;
       ref.read(signedInAccountIdProvider.notifier).state = widget.account.id;
       if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+      unawaited(ref.read(apiLimitsControllerProvider).load());
       unawaited(ref.read(folderIngestQueueProvider).restoreOnSignIn());
       unawaited(_promptTrialIfNeverHadCredits());
     });

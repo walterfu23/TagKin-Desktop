@@ -1034,11 +1034,14 @@ class FakePersonsRepository implements PersonsRepository {
   final List<PersonAppearance> assignedAppearances = <PersonAppearance>[];
   final List<WhoExclusion> accountExclusions = <WhoExclusion>[];
 
+  final unassignedLimits = <int>[];
+
   @override
   Future<UnassignedAppearancesPage> listUnassignedAppearances({
     int limit = 100,
     int offset = 0,
   }) async {
+    unassignedLimits.add(limit);
     final slice = unassignedAppearances.skip(offset).take(limit).toList();
     return UnassignedAppearancesPage(
       appearances: slice,

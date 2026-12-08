@@ -258,11 +258,28 @@ class PersonsRepository {
 const kFacesTrayFetchPageSize = 500;
 const kFacesTrayFetchMaxPages = 40;
 
+/// Page size actually requested: the smaller of the caller's page, the
+/// built-in 500, and the server tray max from `GET /limits`.
+int facesTrayRequestLimit({
+  required int pageSize,
+  required int serverMax,
+}) {
+  final ceiling = serverMax < kFacesTrayFetchPageSize
+      ? serverMax
+      : kFacesTrayFetchPageSize;
+  final limit = pageSize < ceiling ? pageSize : ceiling;
+  return limit < 1 ? 1 : limit;
+}
+
 extension PersonsRepositoryTrayPages on PersonsRepository {
   Future<List<PersonAppearance>> listAllUnassignedAppearances({
     int pageSize = kFacesTrayFetchPageSize,
+    int serverMax = kFacesTrayFetchPageSize,
   }) async {
-    final limit = pageSize.clamp(1, kFacesTrayFetchPageSize);
+    final limit = facesTrayRequestLimit(
+      pageSize: pageSize,
+      serverMax: serverMax,
+    );
     final all = <PersonAppearance>[];
     var offset = 0;
     for (var i = 0; i < kFacesTrayFetchMaxPages; i++) {
@@ -279,8 +296,12 @@ extension PersonsRepositoryTrayPages on PersonsRepository {
 
   Future<List<PersonAppearance>> listAllAssignedAppearances({
     int pageSize = kFacesTrayFetchPageSize,
+    int serverMax = kFacesTrayFetchPageSize,
   }) async {
-    final limit = pageSize.clamp(1, kFacesTrayFetchPageSize);
+    final limit = facesTrayRequestLimit(
+      pageSize: pageSize,
+      serverMax: serverMax,
+    );
     final all = <PersonAppearance>[];
     var offset = 0;
     for (var i = 0; i < kFacesTrayFetchMaxPages; i++) {
@@ -297,8 +318,12 @@ extension PersonsRepositoryTrayPages on PersonsRepository {
 
   Future<List<WhoExclusion>> listAllAccountWhoExclusions({
     int pageSize = kFacesTrayFetchPageSize,
+    int serverMax = kFacesTrayFetchPageSize,
   }) async {
-    final limit = pageSize.clamp(1, kFacesTrayFetchPageSize);
+    final limit = facesTrayRequestLimit(
+      pageSize: pageSize,
+      serverMax: serverMax,
+    );
     final all = <WhoExclusion>[];
     var offset = 0;
     for (var i = 0; i < kFacesTrayFetchMaxPages; i++) {

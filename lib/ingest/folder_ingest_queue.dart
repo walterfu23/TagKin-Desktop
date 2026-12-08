@@ -29,6 +29,7 @@ import 'package:tagkin_desktop/persons/collections_controller.dart';
 import 'package:tagkin_desktop/persons/who_face_linker.dart';
 import 'package:tagkin_desktop/persons/face_crop_folder_scope.dart';
 import 'package:tagkin_desktop/prepass/prepass_controller.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/review/local_media_resolver.dart';
@@ -156,6 +157,7 @@ class FolderIngestQueue extends ChangeNotifier {
     this.perceptualHasher = computePerceptualHashFromFile,
     this.nearDuplicateHammingThreshold = kDefaultNearDuplicateThreshold,
     this.samplingPrefs,
+    this.serverLimits,
     this.prePassFactory,
     this.uploadFactory,
     this.whoFaceLinkerFactory,
@@ -179,6 +181,7 @@ class FolderIngestQueue extends ChangeNotifier {
   final Future<String?> Function(String path) perceptualHasher;
   final int nearDuplicateHammingThreshold;
   final DesktopPrefs Function()? samplingPrefs;
+  final ServerLimits Function()? serverLimits;
 
   /// Test hooks — production builds per-job controllers.
   final PrePassController Function()? prePassFactory;
@@ -736,10 +739,16 @@ class FolderIngestQueue extends ChangeNotifier {
         PrePassController(
           itemsRepository: itemsRepository,
           samplingPrefs: samplingPrefs?.call(),
+          maxFramesPerItem: (serverLimits?.call() ?? ServerLimits.fallback)
+              .maxFramesPerItem,
         );
+    final limits = serverLimits?.call() ?? ServerLimits.fallback;
     final upload =
         uploadFactory?.call() ??
-        UploadController(itemsRepository: itemsRepository);
+        UploadController(
+          itemsRepository: itemsRepository,
+          maxVlmFrames: limits.maxFramesPerItem,
+        );
     final linker =
         whoFaceLinkerFactory?.call() ??
         () {
@@ -750,6 +759,8 @@ class FolderIngestQueue extends ChangeNotifier {
                 prefs != null && prefs.autoConfirmHighConfidencePersonMatches
                 ? prefs.autoConfirmMinConfidencePercent
                 : null,
+            autoConfirmPercentMin: limits.autoConfirmMinConfidencePercentMin,
+            autoConfirmPercentMax: limits.autoConfirmMinConfidencePercentMax,
           );
         }();
     final pipeline = PostIngestPipelineController(
@@ -846,6 +857,7 @@ final folderIngestQueueProvider = ChangeNotifierProvider<FolderIngestQueue>(
       contentHasher: ref.read(contentHasherProvider),
       perceptualHasher: ref.read(perceptualHasherProvider),
       samplingPrefs: () => ref.read(desktopPrefsProvider),
+      serverLimits: () => ref.read(serverLimitsProvider),
       currentCollectionId: () {
         final cols = ref.read(collectionsControllerProvider);
         return cols.sessionReady ? cols.current.id : null;

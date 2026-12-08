@@ -4,6 +4,7 @@ import 'package:tagkin_desktop/api/items_repository.dart';
 import 'package:tagkin_desktop/app_shell.dart' show itemsRepositoryProvider;
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/ingest/ingest_outcome.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/prepass/face_embedder.dart';
@@ -55,12 +56,15 @@ class PrePassController extends ChangeNotifier {
     this.faceEmbedder,
     this.buildPayload = buildPrePassPayload,
     DesktopPrefs? samplingPrefs,
-  }) : _samplingPrefs = samplingPrefs ?? DesktopPrefs.defaults;
+    int? maxFramesPerItem,
+  }) : _samplingPrefs = samplingPrefs ?? DesktopPrefs.defaults,
+       _maxFramesPerItem = maxFramesPerItem ?? kDefaultMaxVlmFramesPerItem;
 
   final ItemsRepository itemsRepository;
   final FaceEmbedder? faceEmbedder;
   final PrePassPayloadBuilder buildPayload;
   DesktopPrefs _samplingPrefs;
+  final int _maxFramesPerItem;
 
   /// Refresh video/face sampling knobs from Settings without recreating.
   void applySamplingPrefs(DesktopPrefs prefs) {
@@ -117,7 +121,10 @@ class PrePassController extends ChangeNotifier {
           // Who-face crops (WhoFaceLinker) own identity linking — not
           // full-image pre-pass embeddings (avoids duplicate suggested persons).
           skipFaces: true,
-          maxFrames: prefs.softMaxFramesPerItem,
+          maxFrames: effectiveAtMost(
+            prefs.softMaxFramesPerItem,
+            _maxFramesPerItem,
+          ),
           minIntervalMs: prefs.sampleMinIntervalMs,
           maxIntervalMs: prefs.sampleMaxIntervalMs,
           sceneCutThreshold: prefs.sceneCutThreshold,
@@ -167,9 +174,14 @@ final prePassControllerProvider = Provider.autoDispose<PrePassController>(
     final controller = PrePassController(
       itemsRepository: ref.watch(itemsRepositoryProvider),
       samplingPrefs: ref.watch(desktopPrefsProvider),
+      maxFramesPerItem: ref.watch(serverLimitsProvider).maxFramesPerItem,
     );
     ref.onDispose(controller.dispose);
     return controller;
   },
-  dependencies: [itemsRepositoryProvider, desktopPrefsProvider],
+  dependencies: [
+    itemsRepositoryProvider,
+    desktopPrefsProvider,
+    serverLimitsProvider,
+  ],
 );

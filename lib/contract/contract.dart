@@ -149,6 +149,36 @@ class AnalyzeResultResponse {
   }
 }
 
+class ApiLimits {
+  const ApiLimits({
+    required this.maxFramesPerItem,
+    required this.facesTrayPageLimitMax,
+    required this.autoConfirmMinConfidencePercentMin,
+    required this.autoConfirmMinConfidencePercentMax,
+  });
+
+  final int maxFramesPerItem;
+  final int facesTrayPageLimitMax;
+  final int autoConfirmMinConfidencePercentMin;
+  final int autoConfirmMinConfidencePercentMax;
+
+  factory ApiLimits.fromJson(Map<String, dynamic> json) => ApiLimits(
+        maxFramesPerItem: (json['maxFramesPerItem'] as num).toInt(),
+        facesTrayPageLimitMax: (json['facesTrayPageLimitMax'] as num).toInt(),
+        autoConfirmMinConfidencePercentMin: (json['autoConfirmMinConfidencePercentMin'] as num).toInt(),
+        autoConfirmMinConfidencePercentMax: (json['autoConfirmMinConfidencePercentMax'] as num).toInt(),
+      );
+
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{};
+    json['maxFramesPerItem'] = maxFramesPerItem;
+    json['facesTrayPageLimitMax'] = facesTrayPageLimitMax;
+    json['autoConfirmMinConfidencePercentMin'] = autoConfirmMinConfidencePercentMin;
+    json['autoConfirmMinConfidencePercentMax'] = autoConfirmMinConfidencePercentMax;
+    return json;
+  }
+}
+
 class AssembleAppearances {
   const AssembleAppearances({
     required this.appearanceIds,

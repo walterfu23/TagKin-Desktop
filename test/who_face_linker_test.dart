@@ -285,6 +285,50 @@ void main() {
     );
   });
 
+  test('WhoFaceLinker clamps auto-confirm to the server range', () async {
+    final dir = await Directory.systemTemp.createTemp('who_clamp_');
+    addTearDown(() => deleteTempDir(dir));
+    final file = File(p.join(dir.path, 'face.jpg'));
+    await file.writeAsBytes(_solidJpeg());
+
+    final item = fixtureItem(
+      id: 'item_clamp',
+      type: ItemType.photo,
+      sourceRef: Uri.file(file.path).toString(),
+      processingStatus: ProcessingStatus.tagged,
+      contentHash: null,
+    );
+    final items = FakeItemsRepository(items: [item]);
+    items.setKnowledge(
+      item.id,
+      fixtureKnowledge(
+        item: item,
+        tags: [
+          fixtureTag(
+            id: '00000000-0000-4000-8000-000000000003',
+            itemId: item.id,
+            dimension: 'who',
+            value: 'Someone',
+            region: const TagRegion(yMin: 0.2, xMin: 0.2, yMax: 0.6, xMax: 0.6),
+          ),
+        ],
+      ),
+    );
+
+    final linker = WhoFaceLinker(
+      items: items,
+      embedder: _FixedModelEmbedder('onnx-arcface-w600k-r50-v5'),
+      autoConfirmMinConfidencePercent: 150,
+      autoConfirmPercentMin: 0,
+      autoConfirmPercentMax: 80,
+    );
+    await linker.linkWhoFacesForItem(item);
+    expect(
+      items.whoAppearancesRecorded.single.autoConfirmMinConfidencePercent,
+      80,
+    );
+  });
+
   test('WhoFaceLinker omits autoConfirm when percent is null', () async {
     final dir = await Directory.systemTemp.createTemp('who_omit_');
     addTearDown(() => deleteTempDir(dir));

@@ -7,6 +7,7 @@ import 'package:tagkin_desktop/app_shell.dart'
     show itemsRepositoryProvider, jobsRepositoryProvider;
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/jobs/job_state_view.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/persons/who_face_linker.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 
@@ -267,6 +268,7 @@ final jobsControllerProvider =
     Provider.autoDispose.family<JobsController, String>(
   (ref, itemId) {
     final prefs = ref.watch(desktopPrefsProvider);
+    final limits = ref.watch(serverLimitsProvider);
     final controller = JobsController(
       itemId: itemId,
       jobsRepository: ref.watch(jobsRepositoryProvider),
@@ -276,6 +278,8 @@ final jobsControllerProvider =
             prefs.autoConfirmHighConfidencePersonMatches
                 ? prefs.autoConfirmMinConfidencePercent
                 : null,
+        autoConfirmPercentMin: limits.autoConfirmMinConfidencePercentMin,
+        autoConfirmPercentMax: limits.autoConfirmMinConfidencePercentMax,
       ),
       pollInterval: Duration(seconds: prefs.jobsPollIntervalSeconds),
     );
@@ -286,5 +290,6 @@ final jobsControllerProvider =
     jobsRepositoryProvider,
     itemsRepositoryProvider,
     desktopPrefsProvider,
+    serverLimitsProvider,
   ],
 );

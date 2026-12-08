@@ -8,6 +8,7 @@ import 'package:tagkin_desktop/app_shell.dart' show itemsRepositoryProvider;
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/ingest/model_host_uploader.dart';
 import 'package:tagkin_desktop/ingest/model_upload_image.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/prepass/frame_sampler.dart';
 import 'package:tagkin_desktop/prepass/prepass_controller.dart';
 import 'package:tagkin_desktop/review/local_media_resolver.dart';
@@ -64,6 +65,7 @@ class UploadController extends ChangeNotifier {
     this.putBytes = putBytesToUploadUrl,
     this.readBytes,
     this.prepareUpload = prepareModelUploadBytes,
+    this.maxVlmFrames = kDefaultMaxVlmFramesPerItem,
   });
 
   final ItemsRepository itemsRepository;
@@ -72,6 +74,10 @@ class UploadController extends ChangeNotifier {
 
   /// Override local file reads in tests (defaults to [File.readAsBytes]).
   final Future<List<int>> Function(String path)? readBytes;
+
+  /// Most representative JPEGs to upload. The API frame cap, or the
+  /// fallback of [kDefaultMaxVlmFramesPerItem] before `GET /limits` loads.
+  final int maxVlmFrames;
   UploadPhase phase = UploadPhase.idle;
   Object? error;
   List<UploadOutcome> outcomes = const [];
@@ -287,6 +293,7 @@ class UploadController extends ChangeNotifier {
     final picked = pickRepresentativeFramesPerKeyPeriod(
       samples: frameSamples,
       keyPeriodCount: periodIds.length,
+      maxFrames: maxVlmFrames < 1 ? 1 : maxVlmFrames,
     );
     if (picked.isEmpty) return null;
 
@@ -413,9 +420,10 @@ final uploadControllerProvider = Provider.autoDispose<UploadController>(
   (ref) {
     final controller = UploadController(
       itemsRepository: ref.watch(itemsRepositoryProvider),
+      maxVlmFrames: ref.watch(serverLimitsProvider).maxFramesPerItem,
     );
     ref.onDispose(controller.dispose);
     return controller;
   },
-  dependencies: [itemsRepositoryProvider],
+  dependencies: [itemsRepositoryProvider, serverLimitsProvider],
 );

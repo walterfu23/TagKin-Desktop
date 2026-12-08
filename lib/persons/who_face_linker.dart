@@ -221,6 +221,8 @@ class WhoFaceLinker {
     required this._items,
     FaceEmbedder? embedder,
     this.autoConfirmMinConfidencePercent,
+    this.autoConfirmPercentMin = 0,
+    this.autoConfirmPercentMax = 100,
     Future<Uint8List?> Function(Uint8List bytes)? heicToJpeg,
     ExtractVideoFrameJpeg? extractVideoFrame,
   }) : _embedder = embedder ?? getFaceEmbedder(),
@@ -240,6 +242,16 @@ class WhoFaceLinker {
   /// When non-null, sent on who-appearances so high-confidence named matches
   /// may auto-confirm. Omit (null) to never auto-confirm.
   final int? autoConfirmMinConfidencePercent;
+  final int autoConfirmPercentMin;
+  final int autoConfirmPercentMax;
+
+  int? get _autoConfirmSent {
+    final value = autoConfirmMinConfidencePercent;
+    if (value == null) return null;
+    if (value < autoConfirmPercentMin) return autoConfirmPercentMin;
+    if (value > autoConfirmPercentMax) return autoConfirmPercentMax;
+    return value;
+  }
 
   /// Returns linked appearances, or null if nothing to post / stub skipped.
   Future<WhoAppearancesResponse?> linkWhoFacesForItem(Item item) async {
@@ -345,7 +357,7 @@ class WhoFaceLinker {
       item.id,
       WhoAppearancesRequest(
         appearances: inputs,
-        autoConfirmMinConfidencePercent: autoConfirmMinConfidencePercent,
+        autoConfirmMinConfidencePercent: _autoConfirmSent,
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:tagkin_desktop/credits/credits_navigation.dart';
 import 'package:tagkin_desktop/item_lists/export_photo_transition.dart';
 import 'package:tagkin_desktop/item_lists/export_sequence_size.dart';
 import 'package:tagkin_desktop/library/library_table_controller.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/update/client_support_providers.dart';
 import 'package:tagkin_desktop/usage/credits_remaining.dart';
 import 'package:tagkin_desktop/usage/usage_controller.dart';
@@ -752,6 +753,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // Keep the autoDispose usage controller alive while Settings is open so
     // the lazily-built Credits tile still sees the refresh fetch.
     ref.watch(usageControllerProvider);
+    final limits = ref.watch(serverLimitsProvider);
+    final tray = boundedPref(
+      saved: _facesTrayPageLimit,
+      builtInMin: DesktopPrefs.facesTrayPageLimitMin,
+      builtInMax: DesktopPrefs.facesTrayPageLimitMax,
+      serverMax: limits.facesTrayPageLimitMax,
+    );
+    final confirm = boundedPref(
+      saved: _autoConfirmMinConfidencePercent,
+      builtInMin: DesktopPrefs.autoConfirmMinConfidencePercentMin,
+      builtInMax: DesktopPrefs.autoConfirmMinConfidencePercentMax,
+      serverMin: limits.autoConfirmMinConfidencePercentMin,
+      serverMax: limits.autoConfirmMinConfidencePercentMax,
+    );
+    final soft = boundedPref(
+      saved: _softMaxFramesPerItem,
+      builtInMin: DesktopPrefs.softMaxFramesPerItemMin,
+      builtInMax: DesktopPrefs.softMaxFramesPerItemMax,
+      serverMax: limits.maxFramesPerItem,
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -975,10 +996,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           helper:
                               'How many face appearances the Faces trays load per '
                               'request. Raise only if trays feel incomplete on huge '
-                              'collections. Default 500 (50–500).',
-                          value: _facesTrayPageLimit,
-                          min: DesktopPrefs.facesTrayPageLimitMin,
-                          max: DesktopPrefs.facesTrayPageLimitMax,
+                              'collections. Default 500 (50–500). '
+                              'Ceiling ${tray.max}.',
+                          value: tray.value,
+                          min: tray.min,
+                          max: tray.max,
                           step: DesktopPrefs.facesTrayPageLimitStep,
                           onChanged: (v) => _facesTrayPageLimit = v,
                         ),
@@ -1016,10 +1038,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           helper:
                               'Likeness confidence required to auto-confirm a named '
                               'person match. Lower auto-confirms more matches; raise '
-                              'to review more Unconfirmed faces. Default 95 (0–100).',
-                          value: _autoConfirmMinConfidencePercent,
-                          min: DesktopPrefs.autoConfirmMinConfidencePercentMin,
-                          max: DesktopPrefs.autoConfirmMinConfidencePercentMax,
+                              'to review more Unconfirmed faces. Default 95 (0–100). '
+                              'Range ${confirm.min}–${confirm.max}.',
+                          value: confirm.value,
+                          min: confirm.min,
+                          max: confirm.max,
                           step:
                               DesktopPrefs.autoConfirmMinConfidencePercentStep,
                           enabled: _autoConfirmHighConfidencePersonMatches,
@@ -1082,11 +1105,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           helper:
                               'Soft cap on sample frames taken from one video so '
                               'long clips stay manageable. Raise for longer '
-                              'coverage; lower to speed up pre-pass. Default 50 '
-                              '(10–50). Wins over max interval on long clips.',
-                          value: _softMaxFramesPerItem,
-                          min: DesktopPrefs.softMaxFramesPerItemMin,
-                          max: DesktopPrefs.softMaxFramesPerItemMax,
+                              'coverage; lower to speed up pre-pass. The ceiling '
+                              'follows the server frame cap. Ceiling ${soft.max}.',
+                          value: soft.value,
+                          min: soft.min,
+                          max: soft.max,
                           step: DesktopPrefs.softMaxFramesPerItemStep,
                           onChanged: (v) => _softMaxFramesPerItem = v,
                         ),

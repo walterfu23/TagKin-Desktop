@@ -16,8 +16,8 @@ const int kDefaultMaxSampleIntervalMs = 15000;
 /// Busy scene-cut videos naturally get more frames via short periods.
 const int kDefaultSoftMaxFramesPerItem = 50;
 
-/// Cap on JPEGs sent to the image VLM (one representative frame per key
-/// period, then thinned). Matches API `TAGGING_MAX_FRAMES_PER_ITEM` default.
+/// Fallback cap on JPEGs sent to the image VLM when `GET /limits` has not
+/// loaded. The live cap is the API `maxFramesPerItem` (default 24).
 const int kDefaultMaxVlmFramesPerItem = 24;
 
 /// @Deprecated('Use soft max + adaptive intervals; kept for call-site compat')

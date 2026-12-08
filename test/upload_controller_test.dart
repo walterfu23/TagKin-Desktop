@@ -194,6 +194,52 @@ void main() {
       expect(recorded.toJson().containsKey('bytes'), isFalse);
     });
 
+    test('video upload keeps at most the API frame cap', () async {
+      final item = fixtureItem(id: 'vid_cap', type: ItemType.video);
+      final repo = FakeItemsRepository(items: [item]);
+      final putPaths = <String>[];
+      final controller = UploadController(
+        itemsRepository: repo,
+        maxVlmFrames: 3,
+        readBytes: (path) async {
+          putPaths.add(path);
+          return [1, 2, 3];
+        },
+        putBytes: ({
+          required uploadUrl,
+          required bytes,
+          required mimeType,
+          httpClient,
+        }) async {
+          return ModelHostUploadResult(
+            analysisRef: 'files/${putPaths.length}',
+            rawBody: '{}',
+          );
+        },
+      );
+      await controller.run(
+        [
+          _prePassOutcome(
+            item: item,
+            path: '/library/clip.mp4',
+            keyPeriodIds: const ['kp0', 'kp1', 'kp2', 'kp3', 'kp4'],
+          ),
+        ],
+        {
+          'vid_cap': [
+            for (var i = 0; i < 5; i++)
+              FrameSample(
+                path: '/tmp/frames/frame_$i.jpg',
+                timestampMs: i * 1000,
+                keyPeriodIndex: i,
+              ),
+          ],
+        },
+      );
+      expect(putPaths, hasLength(3));
+      expect(repo.grantsMinted, hasLength(3));
+    });
+
     test('video with no frame samples is skipped (no grant call)', () async {
       final item = fixtureItem(id: 'vid_empty', type: ItemType.video);
       final repo = FakeItemsRepository(items: [item]);

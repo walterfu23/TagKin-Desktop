@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tagkin_desktop/api/api_client.dart';
 import 'package:tagkin_desktop/api/persons_repository.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
+import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
+import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/app_shell.dart';
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/ingest/folder_ingest_queue.dart';
@@ -30,6 +33,18 @@ import 'package:tagkin_desktop/undo/undoable_action.dart';
 
 export 'face_crop/face_crop_focus.dart';
 export 'face_crop/face_crop_tap.dart';
+
+({int pageSize, int serverMax}) _facesTrayFetch(WidgetRef ref) {
+  final limits = ref.read(serverLimitsProvider);
+  final saved = ref.read(desktopPrefsProvider).facesTrayPageLimit;
+  final bounded = boundedPref(
+    saved: saved,
+    builtInMin: DesktopPrefs.facesTrayPageLimitMin,
+    builtInMax: DesktopPrefs.facesTrayPageLimitMax,
+    serverMax: limits.facesTrayPageLimitMax,
+  );
+  return (pageSize: bounded.value, serverMax: limits.facesTrayPageLimitMax);
+}
 
 /// One successful tray move — enough to patch local lists without a full reload.
 class _FaceMoveResult {
@@ -1018,11 +1033,21 @@ class _FaceCropTraysPageState extends ConsumerState<FaceCropTraysPage> {
           ? <String>{}
           : itemIdsInLeafFolder(items, folder);
 
+      final trayFetch = _facesTrayFetch(ref);
       final trayResults = await Future.wait<Object>([
         personsRepo.listPersons(),
-        personsRepo.listAllAssignedAppearances(),
-        personsRepo.listAllUnassignedAppearances(),
-        personsRepo.listAllAccountWhoExclusions(),
+        personsRepo.listAllAssignedAppearances(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
+        personsRepo.listAllUnassignedAppearances(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
+        personsRepo.listAllAccountWhoExclusions(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
       ]);
       final persons = trayResults[0] as List<Person>;
       final assignedAll = trayResults[1] as List<PersonAppearance>;
@@ -2786,11 +2811,21 @@ class _FaceCropTraysPageState extends ConsumerState<FaceCropTraysPage> {
     final epoch = _traySyncEpoch;
     try {
       final personsRepo = ref.read(personsRepositoryProvider);
+      final trayFetch = _facesTrayFetch(ref);
       final results = await Future.wait<Object>([
         personsRepo.listPersons(),
-        personsRepo.listAllAssignedAppearances(),
-        personsRepo.listAllUnassignedAppearances(),
-        personsRepo.listAllAccountWhoExclusions(),
+        personsRepo.listAllAssignedAppearances(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
+        personsRepo.listAllUnassignedAppearances(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
+        personsRepo.listAllAccountWhoExclusions(
+          pageSize: trayFetch.pageSize,
+          serverMax: trayFetch.serverMax,
+        ),
       ]);
       if (!mounted || epoch != _traySyncEpoch) return;
 

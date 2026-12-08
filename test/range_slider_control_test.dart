@@ -11,6 +11,8 @@ void main() {
     expect(RangeSliderControl.snap(150, 100, 60000, 100), 200);
     expect(RangeSliderControl.snap(80, 0, 50000, 10), 80);
     expect(RangeSliderControl.snap(8583, 0, 50000, 10), 8580);
+    expect(RangeSliderControl.snap(50, 10, 24, 10), 24);
+    expect(RangeSliderControl.snap(50, 10, 12, 10), 12);
   });
 
   test('DoubleRangeSliderControl.snap stays on step grid', () {

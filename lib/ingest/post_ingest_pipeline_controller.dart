@@ -7,6 +7,7 @@ import 'package:tagkin_desktop/app_shell.dart'
 import 'package:tagkin_desktop/contract/contract.dart';
 import 'package:tagkin_desktop/ingest/ingest_outcome.dart';
 import 'package:tagkin_desktop/ingest/upload_controller.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/persons/who_face_linker.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/prepass/prepass_controller.dart';
@@ -312,6 +313,7 @@ final postIngestPipelineControllerProvider =
     Provider.autoDispose<PostIngestPipelineController>(
   (ref) {
     final prefs = ref.watch(desktopPrefsProvider);
+    final limits = ref.watch(serverLimitsProvider);
     final controller = PostIngestPipelineController(
       prePass: ref.watch(prePassControllerProvider),
       upload: ref.watch(uploadControllerProvider),
@@ -322,6 +324,8 @@ final postIngestPipelineControllerProvider =
             prefs.autoConfirmHighConfidencePersonMatches
                 ? prefs.autoConfirmMinConfidencePercent
                 : null,
+        autoConfirmPercentMin: limits.autoConfirmMinConfidencePercentMin,
+        autoConfirmPercentMax: limits.autoConfirmMinConfidencePercentMax,
       ),
     );
     ref.onDispose(controller.dispose);
@@ -333,5 +337,6 @@ final postIngestPipelineControllerProvider =
     jobsRepositoryProvider,
     itemsRepositoryProvider,
     desktopPrefsProvider,
+    serverLimitsProvider,
   ],
 );

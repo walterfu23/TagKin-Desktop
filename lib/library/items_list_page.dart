@@ -12,6 +12,7 @@ import 'package:tagkin_desktop/library/folders_undo_recorder.dart';
 import 'package:tagkin_desktop/library/item_detail_page.dart';
 import 'package:tagkin_desktop/library/library_filter_bar.dart';
 import 'package:tagkin_desktop/library/library_items_table.dart';
+import 'package:tagkin_desktop/limits/server_limits.dart';
 import 'package:tagkin_desktop/library/library_table_controller.dart';
 import 'package:tagkin_desktop/library/source_reveal.dart';
 import 'package:tagkin_desktop/library/views_menu.dart';
@@ -316,12 +317,15 @@ class _ItemsListPageState extends ConsumerState<ItemsListPage> {
     setState(() => _retryingFolders.add(dir));
     final jobs = ref.read(jobsRepositoryProvider);
     final prefs = ref.read(desktopPrefsProvider);
+    final limits = ref.read(serverLimitsProvider);
     final linker = WhoFaceLinker(
       items: ref.read(itemsRepositoryProvider),
       autoConfirmMinConfidencePercent:
           prefs.autoConfirmHighConfidencePersonMatches
           ? prefs.autoConfirmMinConfidencePercent
           : null,
+      autoConfirmPercentMin: limits.autoConfirmMinConfidencePercentMin,
+      autoConfirmPercentMax: limits.autoConfirmMinConfidencePercentMax,
     );
     var succeeded = 0;
     var stillFailed = 0;

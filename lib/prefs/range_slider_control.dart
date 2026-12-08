@@ -30,6 +30,11 @@ class RangeSliderControl extends StatelessWidget {
     // Round to nearest step multiple so defaults like 500 stay put when
     // min is not step-aligned (e.g. soft max frames: min 1, step 10).
     final snapped = ((clamped / step).round() * step).clamp(min, max);
+    // A server cap that is not on the step grid (24 with step 10) is still
+    // a legal stop, and it wins when it is as close as the step below it.
+    if (max % step != 0 && (clamped - max).abs() <= (clamped - snapped).abs()) {
+      return max;
+    }
     return snapped;
   }
 

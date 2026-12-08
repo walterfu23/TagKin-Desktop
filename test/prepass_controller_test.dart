@@ -5,6 +5,7 @@ import 'package:tagkin_desktop/prepass/face_embedder.dart';
 import 'package:tagkin_desktop/prepass/frame_sampler.dart';
 import 'package:tagkin_desktop/prepass/prepass_controller.dart';
 import 'package:tagkin_desktop/prepass/prepass_payload_builder.dart';
+import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
 
 import 'fake_items_repository.dart';
 
@@ -100,6 +101,38 @@ void main() {
       expect(controller.outcomes[0].succeeded, isFalse);
       expect(controller.outcomes[1].succeeded, isTrue);
       expect(repo.prePassRecorded, hasLength(1));
+    });
+
+    test('sampler receives the effective frame cap', () async {
+      final repo = FakeItemsRepository(
+        items: [fixtureItem(id: 'item_1', type: ItemType.video)],
+      );
+      int? seen;
+      final controller = PrePassController(
+        itemsRepository: repo,
+        samplingPrefs: const DesktopPrefs(softMaxFramesPerItem: 50),
+        maxFramesPerItem: 7,
+        buildPayload: ({
+          required String path,
+          required ItemType type,
+          FaceEmbedder? faceEmbedder,
+          bool skipFaces = false,
+          int maxFrames = kDefaultMaxFramesPerItem,
+          int minIntervalMs = 1000,
+          int maxIntervalMs = 15000,
+          double sceneCutThreshold = 0.3,
+        }) async {
+          seen = maxFrames;
+          return const PrePassBuildResult(
+            payload: PrePassResult(contentHash: 'ok'),
+          );
+        },
+      );
+
+      await controller.run([
+        IngestOutcome(path: '/tmp/clip.mp4', item: fixtureItem(id: 'item_1')),
+      ]);
+      expect(seen, 7);
     });
   });
 }

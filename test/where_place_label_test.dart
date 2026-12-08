@@ -221,6 +221,16 @@ void main() {
       expect(await store.load(), prefs);
     });
 
+    test('video sample bounds match the built-in fallbacks', () {
+      expect(DesktopPrefs.defaults.sampleMinIntervalMs, 1000);
+      expect(DesktopPrefs.defaults.sampleMaxIntervalMs, 15000);
+      expect(DesktopPrefs.sampleMaxIntervalMsMin, 500);
+      expect(DesktopPrefs.sampleMaxIntervalMsMax, 60000);
+      expect(DesktopPrefs.defaults.softMaxFramesPerItem, 50);
+      expect(DesktopPrefs.softMaxFramesPerItemMin, 10);
+      expect(DesktopPrefs.softMaxFramesPerItemMax, 50);
+    });
+
     test('fromJson clamps legacy video sample prefs to the current ranges', () {
       final prefs = DesktopPrefs.fromJson({
         'video.sampleMaxIntervalMs': 120000,

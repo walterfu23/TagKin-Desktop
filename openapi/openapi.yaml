@@ -680,6 +680,29 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /limits:
+    get:
+      tags: [system]
+      operationId: getLimits
+      summary: >
+        Server bounds the desktop must follow for video frames, the Faces
+        tray page, and auto-confirm confidence (read-only).
+      description: >
+        Authenticated. Owner comes from the token (R10). No vendor or model
+        ids and no credentials (R8). `maxFramesPerItem` is
+        TAGGING_MAX_FRAMES_PER_ITEM (default 24). The Faces tray max matches
+        the appearance-list maximum. Auto-confirm bounds match the
+        who-appearance parsers.
+      responses:
+        "200":
+          description: Current server bounds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiLimits"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /credits/trial:
     get:
       tags: [credits]
@@ -3838,6 +3861,35 @@ components:
         reason:
           type: string
           nullable: true
+
+    ApiLimits:
+      type: object
+      description: >
+        Read-only server bounds for the desktop. No vendor or model ids (R8).
+      required:
+        - maxFramesPerItem
+        - facesTrayPageLimitMax
+        - autoConfirmMinConfidencePercentMin
+        - autoConfirmMinConfidencePercentMax
+      properties:
+        maxFramesPerItem:
+          type: integer
+          minimum: 1
+          description: >
+            Most video frames analyze will read
+            (TAGGING_MAX_FRAMES_PER_ITEM, default 24).
+        facesTrayPageLimitMax:
+          type: integer
+          minimum: 1
+          description: Largest Faces tray page the appearance lists accept.
+        autoConfirmMinConfidencePercentMin:
+          type: integer
+          minimum: 0
+          maximum: 100
+        autoConfirmMinConfidencePercentMax:
+          type: integer
+          minimum: 0
+          maximum: 100
 
     UsageSummary:
       type: object

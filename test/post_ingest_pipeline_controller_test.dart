@@ -376,6 +376,47 @@ void main() {
       expect(analyzeCount, 2);
     });
 
+    test('retryFailedAnalyzeOnce does not retry a refused item', () async {
+      final photo = fixtureItem(id: 'item_1', type: ItemType.photo);
+      final items = FakeItemsRepository(items: [photo]);
+      var analyzeCount = 0;
+      final jobs = _SelectiveAnalyzeJobs(
+        onAnalyze: (id) async {
+          analyzeCount++;
+          return AnalyzeResultResponse(
+            item: fixtureItem(
+              id: id,
+              type: ItemType.photo,
+              processingStatus: ProcessingStatus.refused,
+            ),
+            tagIds: const [],
+            provider: 'stub',
+            modelId: 'stub',
+            escalated: false,
+          );
+        },
+      );
+      final pipeline = PostIngestPipelineController(
+        prePass: _stubPrePass(items),
+        upload: _stubUpload(items),
+        jobsRepository: jobs,
+        whoFaceLinker: WhoFaceLinker(items: items),
+      );
+
+      await pipeline.start(
+        ingestOutcomes: [_ingest(item: photo, path: '/a.jpg')],
+        usageBlocked: false,
+      );
+      expect(pipeline.analyzeOutcomes.single.succeeded, isTrue);
+      expect(
+        pipeline.analyzeOutcomes.single.item!.processingStatus,
+        ProcessingStatus.refused,
+      );
+
+      await pipeline.retryFailedAnalyzeOnce();
+      expect(analyzeCount, 1);
+    });
+
     test('retryFailedAnalyzeOnce does not retry a 400 invalid photo', () async {
       final photo = fixtureItem(id: 'item_1', type: ItemType.photo);
       final items = FakeItemsRepository(items: [photo]);
