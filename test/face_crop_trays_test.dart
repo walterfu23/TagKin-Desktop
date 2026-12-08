@@ -5443,4 +5443,71 @@ void main() {
       expect(persons.reassignCalls.single.personId, 'person_maya');
     },
   );
+
+  testWidgets(
+    'a view-hidden item still shows its face in the unassigned tray',
+    (tester) async {
+      final persons = FakePersonsRepository(persons: const []);
+      persons.unassignedAppearances.add(
+        fixtureAppearance(
+          id: 'ap_u',
+          personId: null,
+          itemId: 'item_u',
+          tagId: 'tag_u',
+          region: const TagRegion(
+            yMin: 0.2,
+            xMin: 0.2,
+            yMax: 0.5,
+            xMax: 0.5,
+          ),
+        ),
+      );
+      final store = MemoryCollectionsStore(
+        const CollectionsFile(
+          collections: [
+            Collection(
+              id: 'c1',
+              name: 'Trip',
+              leafFolders: ['/albums/Trip'],
+              currentViewId: 'v1',
+              views: [
+                SavedView(
+                  id: 'v1',
+                  name: 'View01',
+                  filters: LibraryViewFilters(hiddenItemIds: ['item_u']),
+                ),
+              ],
+            ),
+          ],
+          currentCollectionId: 'c1',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            personsRepositoryProvider.overrideWithValue(persons),
+            itemsRepositoryProvider.overrideWithValue(
+              _itemsInAlbum(['item_u']),
+            ),
+            collectionsStoreProvider.overrideWithValue(store),
+          ],
+          child: const MaterialApp(home: FaceCropTraysPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cols = ProviderScope.containerOf(
+        tester.element(find.byType(FaceCropTraysPage)),
+      ).read(collectionsControllerProvider);
+      if (!cols.loaded) await cols.load();
+      expect(await cols.open('c1'), isTrue);
+      await tester.pumpAndSettle();
+
+      final view = cols.viewById(cols.current.currentViewId!);
+      expect(view, isNotNull);
+      expect(view!.filters.hiddenItemIds, ['item_u']);
+      expect(find.byKey(const Key('face-crop-appearance-ap_u')), findsOneWidget);
+    },
+  );
 }

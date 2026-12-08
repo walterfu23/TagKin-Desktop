@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tagkin_desktop/api/api_client.dart';
 import 'package:tagkin_desktop/app_shell.dart';
 import 'package:tagkin_desktop/contract/contract.dart';
+import 'package:tagkin_desktop/persons/collection.dart';
+import 'package:tagkin_desktop/persons/collections_controller.dart';
+import 'package:tagkin_desktop/persons/collections_store.dart';
 import 'package:tagkin_desktop/persons/person_detail_page.dart';
 import 'package:tagkin_desktop/persons/person_name_dialog.dart';
 import 'package:tagkin_desktop/persons/persons_list_page.dart';
@@ -987,4 +990,68 @@ void main() {
 
     expect(find.byKey(const Key('item-detail')), findsOneWidget);
   });
+
+  testWidgets(
+    'person detail still shows a face whose item is hidden in the current view',
+    (tester) async {
+      final persons = FakePersonsRepository(
+        persons: [
+          fixturePersonDetail(
+            id: 'person_1',
+            name: 'Sam',
+            appearances: [
+              fixtureAppearance(
+                id: 'ap_1',
+                personId: 'person_1',
+                itemId: 'item_hidden',
+              ),
+            ],
+          ),
+        ],
+      );
+      final store = MemoryCollectionsStore(
+        const CollectionsFile(
+          collections: [
+            Collection(
+              id: 'c1',
+              name: 'Trip',
+              leafFolders: ['/albums/Trip'],
+              currentViewId: 'v1',
+              views: [
+                SavedView(
+                  id: 'v1',
+                  name: 'View01',
+                  filters: LibraryViewFilters(hiddenItemIds: ['item_hidden']),
+                ),
+              ],
+            ),
+          ],
+          currentCollectionId: 'c1',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            personsRepositoryProvider.overrideWithValue(persons),
+            collectionsStoreProvider.overrideWithValue(store),
+          ],
+          child: const MaterialApp(home: PersonDetailPage(personId: 'person_1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cols = ProviderScope.containerOf(
+        tester.element(find.byType(PersonDetailPage)),
+      ).read(collectionsControllerProvider);
+      if (!cols.loaded) await cols.load();
+      expect(await cols.open('c1'), isTrue);
+      await tester.pumpAndSettle();
+
+      final view = cols.viewById(cols.current.currentViewId!);
+      expect(view, isNotNull);
+      expect(view!.filters.hiddenItemIds, ['item_hidden']);
+      expect(find.byKey(const Key('appearance-thumb-ap_1')), findsOneWidget);
+    },
+  );
 }
