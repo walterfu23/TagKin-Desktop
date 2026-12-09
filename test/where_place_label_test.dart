@@ -6,6 +6,7 @@ import 'package:tagkin_desktop/item_lists/export_sequence_size.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_controller.dart';
 import 'package:tagkin_desktop/prefs/desktop_prefs_store.dart';
+import 'package:tagkin_desktop/theme/theme_palettes.dart';
 import 'package:tagkin_desktop/ui/format_local_datetime.dart';
 import 'package:tagkin_desktop/where/reverse_geocoder.dart';
 import 'package:tagkin_desktop/where/where_label_resolver.dart';
@@ -469,6 +470,33 @@ void main() {
         DesktopPrefs.defaults,
       );
     });
+
+    test(
+      'restoreDefaults resets theme to Cream and scope to All collections',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'tagkin_prefs_restore_theme_',
+        );
+        addTearDown(() => dir.delete(recursive: true));
+        final controller = DesktopPrefsController(
+          store: DesktopPrefsStore(supportDir: dir),
+        );
+        await controller.update(
+          controller.prefs.copyWith(
+            themeId: 'plum',
+            themeScope: ThemeScope.collection,
+          ),
+        );
+        expect(controller.prefs.themeId, 'plum');
+        expect(controller.prefs.themeScope, ThemeScope.collection);
+        await controller.restoreDefaults();
+        expect(controller.prefs.themeId, 'cream');
+        expect(controller.prefs.themeScope, ThemeScope.all);
+        final stored = await DesktopPrefsStore(supportDir: dir).load();
+        expect(stored.themeId, 'cream');
+        expect(stored.themeScope, ThemeScope.all);
+      },
+    );
   });
 
   group('WhereLabelResolver', () {
