@@ -208,6 +208,34 @@ void main() {
     expect(ids, ['b']);
   });
 
+  test('selecting the same view again restores a removed tile', () async {
+    final controller = _controller(
+      items: FakeItemsRepository(
+        items: [
+          fixtureItem(id: 'a', sourceRef: 'file:///albums/a.jpg'),
+          fixtureItem(id: 'b', sourceRef: 'file:///albums/b.jpg'),
+        ],
+      ),
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    await _waitUntil(() => controller.entries.length >= 2);
+    const view = SavedView(
+      id: 'v1',
+      name: 'Both',
+      filters: LibraryViewFilters(),
+    );
+    await controller.selectView(view);
+    await _waitUntil(() => controller.entries.length >= 2);
+    controller.removeAt(0);
+    expect(controller.entries.map((e) => e.itemId), ['b']);
+    await controller.selectView(view);
+    await _waitUntil(
+      () => controller.entries.map((e) => e.itemId).contains('a'),
+    );
+    expect(controller.entries.map((e) => e.itemId).toList(), ['a', 'b']);
+  });
+
   test('selectView applies Folders view filters', () async {
     final controller = _controller(
       items: FakeItemsRepository(
