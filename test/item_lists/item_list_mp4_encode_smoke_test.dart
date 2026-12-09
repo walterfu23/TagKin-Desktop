@@ -63,7 +63,7 @@ void main() {
   test('two-still MP4 encode writes clips and a non-empty assemble', () async {
     final tools = resolveFfmpegTools();
     if (tools == null) {
-      return;
+      fail('ffmpeg is required');
     }
 
     final tmp = await Directory.systemTemp.createTemp('mp4_smoke_');
@@ -134,7 +134,7 @@ void main() {
 
   test('photo, key period, photo dissolve encodes a non-empty MP4', () async {
     final tools = resolveFfmpegTools();
-    if (tools == null) return;
+    if (tools == null) fail('ffmpeg is required');
 
     final tmp = await Directory.systemTemp.createTemp('mp4_smoke_mix_');
     addTearDown(() async {
@@ -239,7 +239,7 @@ void main() {
 
   test('photo MP4 ends on white, with and without a soundtrack', () async {
     final tools = resolveFfmpegTools();
-    if (tools == null) return;
+    if (tools == null) fail('ffmpeg is required');
 
     final tmp = await Directory.systemTemp.createTemp('mp4_smoke_white_');
     addTearDown(() async {
@@ -307,7 +307,7 @@ void main() {
 
   test('key period MP4 ends on white, with and without a soundtrack', () async {
     final tools = resolveFfmpegTools();
-    if (tools == null) return;
+    if (tools == null) fail('ffmpeg is required');
 
     final tmp = await Directory.systemTemp.createTemp('mp4_smoke_white_kp_');
     addTearDown(() async {

@@ -391,6 +391,10 @@ void main() {
       plan.filterComplex,
       contains('xfade=transition=fade:duration=3.000:offset=2.500[vout]'),
     );
+    expect(
+      plan.filterComplex,
+      contains('afade=t=out:st=3.500:d=2.000'),
+    );
   });
 
   test('no soundtrack mixes silence and keeps key-period audio', () {
