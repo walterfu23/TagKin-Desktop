@@ -133,6 +133,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('item-detail')), findsOneWidget);
     expect(find.byKey(const Key('item-analyze')), findsNothing);
     expect(find.byKey(const Key('analyze-photo-only-hint')), findsNothing);
   });
@@ -209,6 +210,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('processing-status-tagged')), findsOneWidget);
     expect(find.byKey(const Key('item-analyze')), findsNothing);
     expect(find.byKey(const Key('reanalyze-warning-dialog')), findsNothing);
     expect(jobs.analyzeCallCount, 0);

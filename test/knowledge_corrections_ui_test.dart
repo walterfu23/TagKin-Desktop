@@ -81,6 +81,11 @@ void main() {
       'looks great',
     );
     await tester.pumpAndSettle();
+    expect(comments.createItemCalls, isEmpty);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('item-comment-field'))).maxLength,
+      128,
+    );
     expect(
       tester
           .widget<FilledButton>(find.byKey(const Key('item-detail-save')))

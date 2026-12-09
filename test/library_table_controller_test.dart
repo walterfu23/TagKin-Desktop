@@ -105,6 +105,207 @@ void main() {
     expect(rowA.commentsLoaded, isTrue);
   });
 
+  test('text query keeps the row whose item comment matches', () async {
+    final a = fixtureItem(id: 'a', processingStatus: ProcessingStatus.tagged);
+    final b = fixtureItem(id: 'b', processingStatus: ProcessingStatus.tagged);
+    final items = FakeItemsRepository(
+      items: [a, b],
+      knowledgeByItemId: {
+        'a': fixtureKnowledge(item: a, tags: const []),
+        'b': fixtureKnowledge(item: b, tags: const []),
+      },
+    );
+    final controller = LibraryTableController(
+      itemsRepository: items,
+      commentsRepository: FakeCommentsRepository(
+        comments: [
+          fixtureComment(id: 'c1', itemId: 'a', body: 'nice day'),
+        ],
+      ),
+      thumbCache: LocalThumbCache(),
+      knowledgeConcurrency: 1,
+    );
+    await controller.load();
+    await _awaitKnowledge(controller);
+
+    controller.setFilterQuery('nice day');
+    expect(
+      controller.visibleEntries
+          .whereType<LibraryItemEntry>()
+          .map((e) => e.row.item.id)
+          .toSet(),
+      {'a'},
+    );
+    controller.dispose();
+  });
+
+  test('text query keeps a video whose key-period comment matches', () async {
+    KeyPeriodKnowledge period(String itemId, String id, int start) {
+      return KeyPeriodKnowledge(
+        id: id,
+        itemId: itemId,
+        startMs: start,
+        endMs: start + 2000,
+        tags: const [],
+      );
+    }
+
+    final a = fixtureItem(
+      id: 'a',
+      type: ItemType.video,
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final b = fixtureItem(
+      id: 'b',
+      type: ItemType.video,
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final c = fixtureItem(
+      id: 'c',
+      type: ItemType.video,
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final d = fixtureItem(
+      id: 'd',
+      type: ItemType.video,
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final controller = LibraryTableController(
+      itemsRepository: FakeItemsRepository(
+        items: [a, b, c, d],
+        knowledgeByItemId: {
+          'a': fixtureKnowledge(
+            item: a,
+            tags: const [],
+            keyPeriods: [period('a', 'kpA1', 0), period('a', 'kpA2', 2000)],
+          ),
+          'b': fixtureKnowledge(
+            item: b,
+            tags: const [],
+            keyPeriods: [period('b', 'kpB1', 0)],
+          ),
+          'c': fixtureKnowledge(
+            item: c,
+            tags: const [],
+            keyPeriods: [period('c', 'kpC1', 0), period('c', 'kpC2', 2000)],
+          ),
+          'd': fixtureKnowledge(
+            item: d,
+            tags: const [],
+            keyPeriods: [period('d', 'kpD1', 0), period('d', 'kpD2', 2000)],
+          ),
+        },
+      ),
+      commentsRepository: FakeCommentsRepository(
+        comments: [
+          fixtureComment(
+            id: 'cA',
+            itemId: 'a',
+            keyPeriodId: 'kpA1',
+            body: 'Sam waves here',
+          ),
+          fixtureComment(
+            id: 'cB',
+            itemId: 'b',
+            keyPeriodId: 'kpB1',
+            body: 'solo span note',
+          ),
+          Comment(
+            id: 'cD',
+            itemId: 'd',
+            keyPeriodId: 'kpD1',
+            authorUserId: 'acc_test',
+            body: 'gone forever',
+            deletedAt: '2026-07-21T00:00:00.000Z',
+            createdAt: '2026-07-20T12:00:00.000Z',
+          ),
+        ],
+      ),
+      thumbCache: LocalThumbCache(),
+      knowledgeConcurrency: 1,
+    );
+    await controller.load();
+    await _awaitKnowledge(controller);
+
+    Set<String> visibleIds() => controller.visibleEntries
+        .whereType<LibraryItemEntry>()
+        .map((e) => e.row.item.id)
+        .toSet();
+
+    controller.setFilterQuery('SAM WAVES');
+    expect(visibleIds(), {'a'});
+    final aEntries = controller.visibleEntries
+        .whereType<LibraryItemEntry>()
+        .where((e) => e.row.item.id == 'a')
+        .toList();
+    expect(aEntries.map((e) => e.period?.id), containsAll(['kpA1', 'kpA2']));
+    final matched = aEntries.singleWhere((e) => e.period?.id == 'kpA1');
+    expect(matched.row.summaryFor(matched.period)!.comments, ['Sam waves here']);
+
+    controller.setFilterQuery('solo span');
+    expect(visibleIds(), {'b'});
+
+    controller.setFilterQuery('gone forever');
+    expect(visibleIds(), isEmpty);
+    final rowD = controller.allRows.singleWhere((r) => r.item.id == 'd');
+    expect(rowD.periodComments['kpD1'], isNull);
+
+    controller.setFilterQuery('');
+    expect(visibleIds(), {'a', 'b', 'c', 'd'});
+    controller.dispose();
+  });
+
+  test('a key-period comment is on that period row only', () async {
+    KeyPeriodKnowledge period(String id, int start) {
+      return KeyPeriodKnowledge(
+        id: id,
+        itemId: 'v',
+        startMs: start,
+        endMs: start + 2000,
+        tags: const [],
+      );
+    }
+
+    final item = fixtureItem(
+      id: 'v',
+      type: ItemType.video,
+      processingStatus: ProcessingStatus.tagged,
+    );
+    final controller = LibraryTableController(
+      itemsRepository: FakeItemsRepository(
+        items: [item],
+        knowledgeByItemId: {
+          'v': fixtureKnowledge(
+            item: item,
+            tags: const [],
+            keyPeriods: [period('kp1', 0), period('kp2', 2000)],
+          ),
+        },
+      ),
+      commentsRepository: FakeCommentsRepository(
+        comments: [
+          fixtureComment(
+            id: 'c1',
+            itemId: 'v',
+            keyPeriodId: 'kp1',
+            body: 'first span',
+          ),
+        ],
+      ),
+      thumbCache: LocalThumbCache(),
+      knowledgeConcurrency: 1,
+    );
+    await controller.load();
+    await _awaitKnowledge(controller);
+    final row = controller.allRows.single;
+    expect(row.comments, isEmpty);
+    expect(row.summaryFor(row.keyPeriods.singleWhere((p) => p.id == 'kp1'))!
+        .comments, ['first span']);
+    expect(row.summaryFor(row.keyPeriods.singleWhere((p) => p.id == 'kp2'))!
+        .comments, isEmpty);
+    controller.dispose();
+  });
+
   group('faceStillPath', () {
     late Directory tmp;
     final seenArgs = <List<String>>[];

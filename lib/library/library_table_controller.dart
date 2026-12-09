@@ -749,6 +749,7 @@ class LibraryTableController extends ChangeNotifier {
           ...r.what,
           ...r.where,
           ...r.comments,
+          ...r.periodComments.values.expand((c) => c),
           r.item.capturedAt ?? '',
         ].join(' ').toLowerCase();
         return hay.contains(q);
