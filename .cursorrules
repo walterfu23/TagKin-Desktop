@@ -86,9 +86,14 @@ approval. A question that changes no files is answered directly.
    - The plan file is the only file written in this step.
 
 2. Review, as a Sonnet 5.5 subagent. Launch a generalPurpose subagent with
-   model `claude-sonnet-5-5-high`. It opens every file the plan cites, corrects
-   the plan file in place, and edits nothing else. It returns what it changed
-   and what it still disagrees with.
+   model `claude-sonnet-5-5-high`. It reviews the plan the way a normal plan
+   review does: it reads the plan, comments on it, and corrects the plan in
+   place for any mistake it finds (wrong file, wrong test name, a step that
+   does not follow from the files). As an additional duty, it checks that each
+   planned outcome matches what the test asserts. To do that, it opens every
+   file the plan refers to, including the tests. Where an outcome does not
+   match, it corrects the plan. It edits nothing but the plan. It returns its
+   comments, what it changed, and what it still disagrees with.
 
 3. Execute, as Grok 4.7, from the corrected plan.
    - Stay within that plan.
