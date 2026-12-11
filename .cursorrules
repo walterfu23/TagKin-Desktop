@@ -76,30 +76,26 @@
   never apply that exception to errors, account info, or primary content.
 
 # IMPORTANT: Workflow (required)
-You must always follow this workflow:
+The chat model for this repo is Grok 4.7. Do not switch it. Every change
+follows PLAN → REVIEW → EXECUTE in the same turn. Do not stop to ask for
+approval. A question that changes no files is answered directly.
 
-1. Before making any changes, you must produce a clear, structured plan.
-   - The plan must describe the steps you intend to take.
-   - The plan must list which files you will read or modify.
-   - The plan must explain the reasoning behind the steps.
-   - The plan must not make any code changes.
+1. Plan, as Grok 4.7. Write a structured plan file before any other edit.
+   - The plan describes the steps, lists the files to read or modify, and
+     explains the reasoning.
+   - The plan file is the only file written in this step.
 
-2. After producing the plan, you must stop and wait for my confirmation.
-   - Do not execute the plan automatically.
-   - Do not generate diffs.
-   - Do not modify any files until I explicitly approve the plan.
+2. Review, as a Sonnet 5.5 subagent. Launch a generalPurpose subagent with
+   model `claude-sonnet-5-5-high`. It opens every file the plan cites, corrects
+   the plan file in place, and edits nothing else. It returns what it changed
+   and what it still disagrees with.
 
-3. When I approve the plan, you will run the agent to execute it.
-   - Only then may you generate diffs and modify files.
-   - Stay within the scope of the approved plan.
-   - If new information appears that requires changing the plan, pause and request approval again.
+3. Execute, as Grok 4.7, from the corrected plan.
+   - Stay within that plan.
+   - If execution reveals that the plan is wrong, send the plan back through
+     the same Sonnet 5.5 review before editing further.
 
-4. Never skip the planning step.
-   Never combine planning and execution in the same response.
-   Never modify files without an approved plan.
-
-Your behavior must always follow this sequence:
-PLAN → WAIT → EXECUTE (AGENT)
+Never skip the plan or the review. Never implement the unreviewed plan.
 
 # IMPORTANT: Restart guidance (required)
 - **Always** end every reply that includes code or config changes with a clear **Restart**
