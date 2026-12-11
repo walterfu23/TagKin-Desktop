@@ -1,0 +1,40 @@
+---
+description: Active workflow. Follow only this mode.
+alwaysApply: true
+---
+
+# Workflow
+
+Active mode: approval
+
+Follow only the steps below. The other saved mode is not active.
+
+## Steps
+
+The chat model for this repo is Grok 4.7. Do not switch it.
+
+1. Before making any changes, produce a clear, structured plan.
+   - The plan describes the steps to take.
+   - The plan lists which files will be read or modified.
+   - The plan explains the reasoning behind the steps.
+   - The plan makes no code changes. The plan file is the only file written in this step. A question that changes no files is answered directly, with no plan.
+2. After producing the plan, stop and wait for the user's confirmation.
+   - Do not execute the plan automatically.
+   - Do not generate diffs.
+   - Do not modify any files until the user explicitly approves the plan. The plan file in step 1 is the only exception.
+3. When the user approves the plan, execute it.
+   - Only then generate diffs and modify files.
+   - Stay within the scope of the approved plan.
+   - If new information appears that requires changing the plan, pause and request approval again.
+4. Never skip the planning step. Never combine planning and execution in the same response. Never modify files without an approved plan.
+
+PLAN → WAIT → EXECUTE (AGENT)
+
+## Switch
+
+When the user asks to use the auto workflow or the approval workflow, do this in both the TagKin repo and the TagKin-Desktop repo:
+
+1. Set `Active mode` in this file to `auto` or `approval`.
+2. Replace the steps in this file with the body of `.cursor/rules/workflow-auto.mdc` or `.cursor/rules/workflow-approval.mdc`.
+3. Leave both saved files unchanged.
+4. Keep the two repos' copies of these three files identical.

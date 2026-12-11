@@ -76,31 +76,11 @@
   never apply that exception to errors, account info, or primary content.
 
 # IMPORTANT: Workflow (required)
-The chat model for this repo is Grok 4.7. Do not switch it. Every change
-follows PLAN → REVIEW → EXECUTE in the same turn. Do not stop to ask for
-approval. A question that changes no files is answered directly.
-
-1. Plan, as Grok 4.7. Write a structured plan file before any other edit.
-   - The plan describes the steps, lists the files to read or modify, and
-     explains the reasoning.
-   - The plan file is the only file written in this step.
-
-2. Review, as a Sonnet 5.5 subagent. Launch a generalPurpose subagent with
-   model `claude-sonnet-5-5-high`. It reviews the plan the way a normal plan
-   review does: it reads the plan, comments on it, and corrects the plan in
-   place for any mistake it finds (wrong file, wrong test name, a step that
-   does not follow from the files). As an additional duty, it checks that each
-   planned outcome matches what the test asserts. To do that, it opens every
-   file the plan refers to, including the tests. Where an outcome does not
-   match, it corrects the plan. It edits nothing but the plan. It returns its
-   comments, what it changed, and what it still disagrees with.
-
-3. Execute, as Grok 4.7, from the corrected plan.
-   - Stay within that plan.
-   - If execution reveals that the plan is wrong, send the plan back through
-     the same Sonnet 5.5 review before editing further.
-
-Never skip the plan or the review. Never implement the unreviewed plan.
+The chat model for this repo is Grok 4.7. Do not switch it.
+Follow the active mode in `.cursor/rules/workflow.mdc` in this repo.
+Do not follow a workflow that file does not name as active.
+The saved modes are `.cursor/rules/workflow-auto.mdc` and
+`.cursor/rules/workflow-approval.mdc`.
 
 # IMPORTANT: Restart guidance (required)
 - **Always** end every reply that includes code or config changes with a clear **Restart**

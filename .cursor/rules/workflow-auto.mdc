@@ -1,0 +1,15 @@
+---
+description: Saved auto workflow. Plan, review, implement, commit, and push. Not the active mode.
+alwaysApply: false
+---
+
+# Auto workflow
+
+The chat model for this repo is Grok 4.7. Do not switch it. Every change follows PLAN → REVIEW → EXECUTE in the same turn. Do not stop to ask for approval. A question that changes no files is answered directly.
+
+1. Plan, as Grok 4.7. Write a structured plan file before any other edit. The plan describes the steps, lists the files to read or modify, and explains the reasoning. The plan file is the only file written in this step.
+2. Review, as a Sonnet 5.5 subagent. Launch a generalPurpose subagent with model `claude-sonnet-5-5-high`. It reviews the plan the way a normal plan review does: it reads the plan, comments on it, and corrects the plan in place for any mistake it finds (wrong file, wrong test name, a step that does not follow from the files). As an additional duty, it checks that each planned outcome matches what the test asserts. To do that, it opens every file the plan refers to, including the tests. Where an outcome does not match, it corrects the plan. It edits nothing but the plan. It returns its comments, what it changed, and what it still disagrees with.
+3. Execute, as Grok 4.7, from the corrected plan. Stay within that plan. If execution reveals that the plan is wrong, send the plan back through the same Sonnet 5.5 review before editing further.
+4. Commit each repo that this task changed, then push that commit to `origin`. Do not commit a repo where no file changed. Do not commit secrets. Do not force-push, skip hooks, or amend. The commit subject matches the repo's recent style (`git log --oneline`); a spec-lock cut stays `cut N`.
+
+Never skip the plan or the review. Never implement the unreviewed plan.
